@@ -111,7 +111,8 @@ const offlineAlert = element("offline-alert", "p");`);
     snapshot = { ...snapshot, sessions: snapshot.sessions.filter(row => !row.hostId?.startsWith("runtime:")), offlineDevices: [] };
   }
   renderRefresh();
-  const showOffline = paired.checked && offlineNotices.checked && !refreshes.error;
+  const noticeError = refreshes.error;
+  const showOffline = paired.checked && offlineNotices.checked && !noticeError;
   const offline = showOffline ? snapshot?.offlineDevices : null;
   offlineAlert.textContent = offline?.length ? offline.join(", ") + ": offline or unavailable. Retrying automatically."
     : showOffline && snapshot?.warnings.includes("Paired computers unavailable.") ? t("Paired computers unavailable.") : "";
@@ -158,8 +159,9 @@ const offlineAlert = element("offline-alert", "p");`);
     '  feedback.dataset.failed = "false";\n  feedback.textContent = "Opening session…";\n  feedback.hidden = false;\n  try {');
   source = replaceOne(source, '    void readCurrentSession();\n    feedbackTimer =',
     '    if (feedback.dataset.failed === "true") void readDeck(true);\n    else void readCurrentSession();\n    feedbackTimer =');
-  source = replaceOne(source, '  const action = row.status === "offline"',
-    '  const action = pendingOpen?.id === row.id ? "Opening session…" : row.status === "offline"');
+  source = replaceOne(source, '  const action = row.status === "offline" ? "Session is offline"',
+    '  const noticeError = refreshes.error;\n' +
+    '  const action = pendingOpen?.id === row.id ? "Opening session…" : row.status === "offline" ? noticeError || "Session is offline"');
   source = replaceOne(source, 'async function readDeck(force: boolean) {',
     'function requestFailure(error: unknown, fallback: string): string {\n' +
     '  const code = (error as { code?: unknown } | null)?.code;\n' +
@@ -209,7 +211,7 @@ const offlineAlert = element("offline-alert", "p");`);
   source = replaceOne(source, "offline.join(\", \") + \": offline or unavailable. Retrying automatically.\"",
     "offline.join(\", \") + t(\": offline or unavailable. Retrying automatically.\")");
   source = replaceOne(source, 'notice.textContent = noticeError || "Loading sessions…";',
-    'if (!refreshes.error) notice.textContent = t("Loading sessions…");');
+    'if (!noticeError) notice.textContent = t("Loading sessions…");');
   source = replaceOne(source, "${row.botNeedsYou ? (row.status === \"working\" ? \"Needs you · Working\" : \"Needs you\") : statusLabel[row.status]}${row.unread === true ? \" · Unread\" : row.unread === false ? \" · Read\" : \" · Unread unknown\"}",
     "${row.botNeedsYou ? t(\"Needs you\") + (row.status === \"working\" ? \" · \" + t(\"Working\") : \"\") : t(statusLabel[row.status])} · ${t(row.unread === true ? \"Unread\" : row.unread === false ? \"Read\" : \"Unread unknown\")}");
   source = replaceOne(source, "error || (rows.length === 0 ? \"No sessions match these filters.\" : \"\")",
@@ -238,7 +240,6 @@ const retry = element("retry", "button");
 const lastSuccess = element("last-refresh", "span");`);
   source = replaceOne(source, 'let refreshTimer: ReturnType<typeof setTimeout> | undefined;\n', '');
   source = replaceOne(source, '  clearTimeout(refreshTimer);\n}, { once: true });', '  refreshes.dispose();\n}, { once: true });');
-  source = replaceOne(source, 'const error = noticeError || snapshot.error;', 'const error = refreshes.error;');
   source = replaceOne(source, '  inventoryFacts.replaceChildren(', `  info.facts.unshift(["Last successful local refresh", lastRefresh(snapshot.checkedAt, document.documentElement.lang, t)]);
   inventoryFacts.replaceChildren(`);
   source = replaceOne(source, 'let revision = 0;\nfunction apply(value: Snapshot) {\n  revision++;', 'function apply(value: Snapshot) {');
@@ -249,7 +250,7 @@ const lastSuccess = element("last-refresh", "span");`);
   if (start < 0 || end <= start) throw Error('Classic refresh source drift.');
   source = source.slice(0, start) + `const refreshes = deckRefresh(
   (refresh, paired) => orca.plugin.request("deck.paired", { refresh, paired }),
-  apply, renderRefresh,
+  apply, () => refreshes.error && !refreshes.busy ? render() : renderRefresh(),
 );
 function readDeck(force: boolean) {
   return refreshes.read(force, paired.checked);

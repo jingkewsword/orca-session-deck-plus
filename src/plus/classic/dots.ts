@@ -131,7 +131,8 @@ function showTooltip(light: Light) {
   if (!showTooltipSetting.checked) { tooltip.hidden = true; return; }
   const { row, button } = light;
   const context = row.botHome && row.botName ? row.botName : row.branch?.replace(/^(refs\/heads\/|refs\/remotes\/)/, "") || row.workspace;
-  const action = pendingOpen?.id === row.id ? "Opening session…" : row.status === "offline" ? "Session is offline" : row.terminalId
+  const noticeError = refreshes.error;
+  const action = pendingOpen?.id === row.id ? "Opening session…" : row.status === "offline" ? noticeError || "Session is offline" : row.terminalId
     ? "Click to focus this terminal" : "terminalPane" in row && row.terminalPane === true ? "Exact terminal focus unavailable"
       : row.navigation === "bot" ? "Click to request Bot chat focus"
         : "canReopenChat" in row && row.canReopenChat === true ? "Click to reopen this chat"
@@ -249,7 +250,8 @@ function render() {
     snapshot = { ...snapshot, sessions: snapshot.sessions.filter(row => !row.hostId?.startsWith("runtime:")), offlineDevices: [] };
   }
   renderRefresh();
-  const showOffline = paired.checked && offlineNotices.checked && !refreshes.error;
+  const noticeError = refreshes.error;
+  const showOffline = paired.checked && offlineNotices.checked && !noticeError;
   const offline = showOffline ? snapshot?.offlineDevices : null;
   offlineAlert.textContent = offline?.length ? offline.join(", ") + t(": offline or unavailable. Retrying automatically.")
     : showOffline && snapshot?.warnings.includes("Paired computers unavailable.") ? t("Paired computers unavailable.") : "";
@@ -258,7 +260,7 @@ function render() {
   deck.classList.toggle("hide-names", !showNames.checked);
   botDeck.classList.toggle("hide-names", !showNames.checked);
   if (!snapshot) {
-    if (!refreshes.error) notice.textContent = t("Loading sessions…");
+    if (!noticeError) notice.textContent = t("Loading sessions…");
     return;
   }
   const { pinned, concealed, ordinary } = prefs.partition(snapshot.sessions);
@@ -363,7 +365,7 @@ function render() {
     .filter(link => ids.has(link.from) && ids.has(link.to));
   drawLinks();
   if (activeTooltip) showTooltip(activeTooltip);
-  const error = refreshes.error;
+  const error = noticeError || snapshot.error;
   notice.textContent = t(error || (rows.length === 0 ? "No sessions match these filters." : ""));
   notice.dataset.error = String(!!error);
   notice.hidden = !notice.textContent;
@@ -399,7 +401,7 @@ function requestFailure(error: unknown, fallback: string): string {
 }
 const refreshes = deckRefresh(
   (refresh, paired) => orca.plugin.request("deck.paired", { refresh, paired }),
-  apply, renderRefresh,
+  apply, () => refreshes.error && !refreshes.busy ? render() : renderRefresh(),
 );
 function readDeck(force: boolean) {
   return refreshes.read(force, paired.checked);
