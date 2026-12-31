@@ -1,6 +1,7 @@
 import { organization } from "./organization";
 import { sessionMenu } from "./session-menu";
 import { panelLanguage } from "./language";
+import { sessionTiming } from "./session-timing";
 import { tooltipState } from "./tooltip-state";
 import { automaticAvatar, reconcileAvatars } from "./automatic-avatar";
 import { visibleSessions } from "./model";
@@ -136,7 +137,8 @@ function showTooltip(light: Light) {
           : row.navigation === "workspace" || snapshot?.hostApiOnly ? "Click to open the workspace; select the chat in Orca"
             : row.tabId ? (row.status === "unknown" ? "No confirmed activity · Click to activate this tab" : "Click to activate this tab")
               : "No unique tab or verified saved chat · Click to recheck";
-  tooltip.textContent = `[${context}] ${row.title}\n${tooltipState(row, t)}\n${t(action)}`;
+  const timing = !snapshot || snapshot.error || noticeError ? "" : sessionTiming(row, t, snapshot.checkedAt);
+  tooltip.textContent = `[${context}] ${row.title}\n${tooltipState(row, t)}\n${timing}${t(action)}`;
   tooltip.hidden = false;
   const box = button.getBoundingClientRect();
   const left = Math.max(4, Math.min(box.left, innerWidth - tooltip.offsetWidth - 4));
@@ -482,7 +484,12 @@ function updateLanguage() {
   render();
 }
 languageSelect.addEventListener("change", updateLanguage);
-const currentTimer = setInterval(() => { updateLanguage(); void readCurrentSession(); }, 1500);
+const currentTimer = setInterval(() => {
+  updateLanguage();
+  if (!panelClosed && !document.hidden && !tooltip.hidden && activeTooltip?.row.status === "working" &&
+      activeTooltip.row.turnTiming) showTooltip(activeTooltip);
+  void readCurrentSession();
+}, 1500);
 function updateWindow() {
   if (!document.hidden && !panelClosed && !["all", "hide"].includes(completed.value)) render();
 }
