@@ -25,6 +25,9 @@ function render(name, source) {
     source = replaceOne(source, '<body>', '<body hidden>');
     source = replaceOne(source, 'role="status">Loading sessions…</p>', 'role="status"></p>');
     source = replaceOne(source, 'Hide inactive worker workspaces', 'Hide inactive workers');
+    source = replaceOne(source, '          <label><input id="hide-inactive-bots"',
+      '          <label><input id="needs-attention" type="checkbox"> Needs attention</label>\n' +
+      '          <label><input id="hide-inactive-bots"');
     source = replaceOne(source, '<option value="today">', '<option value="1080">18 hours</option><option value="today">');
     const display = '        <fieldset class="settings-group">\n          <legend>Display</legend>';
     source = replaceOne(source, display,
@@ -43,6 +46,8 @@ function render(name, source) {
       'Per session: last message, then status or creation time. No time? Choose All. Working, Waiting and Needs You bypass time limits.');
   }
   if (name === 'dots.css') {
+    source = replaceOne(source, '.settings-group label:has(#hide-sleeping-workers)',
+      '.settings-group label:has(#needs-attention, #hide-sleeping-workers)');
     source = replaceOne(source, '#settings-options {\n  --check-fill:', '#filters {\n  --check-fill:');
     source = replaceOne(source, '  display: grid;\n  gap: 10px;', '}\n#settings-options {\n  display: grid;\n  gap: 10px;');
     source = source.replaceAll('.settings-group input', '#filters label input')
@@ -187,6 +192,16 @@ const offlineAlert = element("offline-alert", "p");`);
     '  unreadOnly.checked = controls?.unreadOnly === true;\n  const saved = readControls(controls);');
   source = replaceOne(source, '    hideInactiveBots: hideInactiveBots.checked,',
     '    unreadOnly: unreadOnly.checked, hideInactiveBots: hideInactiveBots.checked,');
+  source = 'import { needsAttention } from "./attention";\n' + source;
+  source = replaceOne(source, 'const unreadOnly =',
+    'const attentionOnly = element("needs-attention", "input");\nconst unreadOnly =');
+  source = replaceOne(source, '    .filter(row => !unreadOnly.checked',
+    '    .filter(row => !attentionOnly.checked || (!noticeError && !snapshot?.error && needsAttention(row)))\n' +
+    '    .filter(row => !unreadOnly.checked');
+  source = replaceOne(source, '  unreadOnly.checked =',
+    '  attentionOnly.checked = controls?.needsAttention === true;\n  unreadOnly.checked =');
+  source = replaceOne(source, '    unreadOnly: unreadOnly.checked,',
+    '    needsAttention: attentionOnly.checked,\n    unreadOnly: unreadOnly.checked,');
   source = 'import { panelLanguage } from "./language";\n' + source;
   source = replaceOne(source, "const deck = element",
     "const languageSelect = element(\"language\", \"select\");\nconst { t, sync } = panelLanguage(languageSelect, () => (orca as { locale?: string }).locale);\nconst deck = element");

@@ -30,6 +30,7 @@ const chinese = new Map(Object.entries({
   "Show connections": "显示连线",
   "Show tooltip": "显示悬浮提示",
   "Filters": "筛选",
+  "Needs attention": "需要关注",
   "State": "状态",
   "All": "全部",
   "Working": "工作中",

@@ -6,6 +6,7 @@ const { avatarKey, mascotId, createBotAvatarCache } = require('./bot-avatar.cjs'
 const { readDesktopMascot } = require('./paired-bots.cjs');
 const { readSessionTimestamps } = require('./native-timestamps.cjs');
 const { annotateChatAttention, readChatAttention } = require('./bot-attention.cjs');
+const { agentNeedsAttention } = require('./agent-attention.cjs');
 
 const { ordinaryChats } = require('./ordinary-chats.cjs');
 const bare = value => String(value || '').replace(/^orca_session_id:/, '');
@@ -111,6 +112,7 @@ function projectInventory(inventory, tabsResult, contexts = {}, marks = null) {
         tabId: exactTab?.id || null, runtimeId: inventory.runtimeId,
         botHome: workspace.botHome === true, botName: workspace.bot || null,
         status: statusOf(agent), stateChangedAt: Number(agent.stateStartedAt) || 0,
+        agentNeedsAttention: agentNeedsAttention(agent),
         unread: markedUnread(agent, paneKey, marks),
         parentPaneKey: contexts[paneKey]?.parentPaneKey || agent.parentPaneKey || null,
       });
@@ -133,6 +135,7 @@ function projectInventory(inventory, tabsResult, contexts = {}, marks = null) {
           provider: tab.agent || 'agent', sessionId: tab.sessionId, terminalId: null, paneKey, tabId: tab.id,
           runtimeId: inventory.runtimeId, botHome: workspace.botHome === true, botName: workspace.bot || null,
           status: statusOf(status), stateChangedAt: Number(status.mainAgent?.stateStartedAt) || 0,
+          agentNeedsAttention: agentNeedsAttention(status),
           unread: typeof tab.unread === 'boolean' ? tab.unread : null,
           parentPaneKey: paneKey ? contexts[paneKey]?.parentPaneKey || null : null, tabOnly: true,
         });
