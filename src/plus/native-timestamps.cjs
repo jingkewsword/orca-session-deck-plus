@@ -1,6 +1,7 @@
 // v0.1.3 native rows contain the Orca session primary key, not the public provider handle.
 const { join } = require('node:path');
 const { safePath } = require('./metadata.cjs');
+const validTimestamp = value => Number.isSafeInteger(value) && value > 0;
 
 function readSessionTimestamps(profile, sessions) {
   let db;
@@ -33,9 +34,8 @@ function readSessionTimestamps(profile, sessions) {
       if (row.hostId !== 'local' || row.terminalId || row.terminalPane || !row.sessionId ||
           !(row.tabId || row.canReopenChat || row.botTargetKey)) return row;
       const dates = query.get(row.sessionId, row.workspaceId);
-      const valid = value => Number.isSafeInteger(value) && value > 0;
-      return dates ? { ...row, ...(valid(dates.createdAt) ? { createdAt: dates.createdAt } : {}),
-        ...(valid(dates.lastMessageAt) ? { lastMessageAt: dates.lastMessageAt } : {}) } : row;
+      return dates ? { ...row, ...(validTimestamp(dates.createdAt) ? { createdAt: dates.createdAt } : {}),
+        ...(validTimestamp(dates.lastMessageAt) ? { lastMessageAt: dates.lastMessageAt } : {}) } : row;
     });
   } catch {
     // Older journal schemas and runtimes without SQLite still support title sorting.
@@ -45,4 +45,4 @@ function readSessionTimestamps(profile, sessions) {
   }
 }
 
-module.exports = { readSessionTimestamps };
+module.exports = { readSessionTimestamps, validTimestamp };
