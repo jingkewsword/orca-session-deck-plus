@@ -10,6 +10,7 @@ See your chats, Bots, and terminals in Orca’s right sidebar. Check the status 
 
 - **Pin or temporarily hide a session.** Right-click a chat or Bot, or press Shift+F10. Pins stay above results even when they do not match search or filters. Hidden sessions return on new activity or when restored from **Hidden sessions** at the bottom. When the list has at least two entries, **Unhide all sessions** restores every listed session, including Bot chats.
 - **Find sessions fast.** Search titles, sort by last message or creation time, and filter by status or time range.
+- **Set a rolling window.** Choose **Filters → Time range → Custom**, enter 1 to 525600 whole minutes and click **Apply** or press Enter. For example, 90 covers the last hour and a half, even across midnight.
 - **Jump to the right window.** On Orca 1.4.310+, local chat clicks can focus the main or a detached window without moving tabs. Plus only marks a chat as read after confirming the selection. Cross-window navigation for remote Bots and terminals is not included.
 - **See Bots on paired computers.** Search by computer name, or turn off **Paired Bot chats** under **Paired computers** to show only local sessions.
 
