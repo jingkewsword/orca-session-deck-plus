@@ -229,6 +229,11 @@ header:has(#refresh[data-state="failed"]) #refresh-status { color: var(--orca-de
 .language-row { display: flex; align-items: center; gap: 6px; padding-inline: 4px; min-width: 0; }
 .language-row select { flex: 1 1 0; min-width: 0; }
 #offline-alert { margin: 0 0 6px; color: var(--orca-muted-foreground, GrayText); }
+#refresh-recovery { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin: 4px 0 8px; }
+#inventory-facts dt:first-child { max-width: 14ch; }
+#last-refresh { color: var(--orca-muted-foreground, GrayText); font-size: 11px; }
+#retry { background: transparent; border: 1px solid var(--orca-border, GrayText); border-radius: 5px; padding: 2px 7px; }
+#retry:disabled { opacity: .6; cursor: progress; }
 .session-name[data-origin] { text-align: left; line-height: 14px; }
 .session-name[data-origin]::before { content: attr(data-origin); display: block; font-size: 10px; opacity: .8; overflow: hidden; text-overflow: ellipsis; }
 

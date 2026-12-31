@@ -12,6 +12,7 @@ See your chats, Bots, and terminals in Orca’s right sidebar. Check the status 
 - **Find sessions fast.** Search titles, sort by last message or creation time, and filter by status or time range.
 - **Jump to the right window.** On Orca 1.4.310+, local chat clicks can focus the main or a detached window without moving tabs. Plus only marks a chat as read after confirming the selection. Cross-window navigation for remote Bots and terminals is not included.
 - **See Bots on paired computers.** Search by computer name, or turn off **Paired Bot chats** under **Paired computers** to show only local sessions.
+- **Retry a failed refresh.** Check the message and the last successful local refresh time above the list, then select **Retry**. The time is also available under **Details**.
 
 ## Install
 

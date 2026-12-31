@@ -50,7 +50,8 @@ test('native, cached and offline snapshots cross Orca’s JSON-only panel bounda
   failed = true;
   const offline = await get(true);
   jsonOnly(offline);
-  assert.match(offline.error,/local Orca session data unavailable \(unavailable\)/i);
+  assert.equal(offline.error, 'Local sessions unavailable. Check that Orca is running and retry.');
+  assert.equal(offline.checkedAt, first.checkedAt);
   assert.equal(offline.sessions[0].status,'offline');
   assert.equal(offline.sessions[0].lastMessageAt,undefined);
   assert.equal(pushes.length,2);
@@ -115,7 +116,7 @@ test('Plus uses only approved native inventory, distinguishes failed sessions fr
   }
   show = false; available = false;
   const offline = await get();
-  assert.match(offline.error,/Full local Orca session data unavailable \(local_unavailable\)/);
+  assert.match(offline.error,/Local sessions unavailable/);
   assert.ok(!offline.error.includes('private error detail'));
   assert.ok(offline.sessions.every(row=>row.status==='offline'));
   assert.equal(statuses.at(-1).text,'Session Deck Plus offline');
@@ -127,14 +128,14 @@ test('Plus uses only approved native inventory, distinguishes failed sessions fr
   assert.equal(statuses.at(-1).visible,false);
   await handlers.get('deck.language')({language:'zh'});
   assert.equal(statuses.at(-1).text,'Session Deck Plus 离线');
-  assert.match(statuses.at(-1).tooltip,/本机 Orca 会话数据不完整（local_unavailable）/);
+  assert.match(statuses.at(-1).tooltip,/本机会话不可用/);
   await handlers.get('deck.language')({language:'en'});
   const click = await handlers.get('deck.open')({id:healthy.sessions[0].id},{signal:new AbortController().signal});
   assert.equal(click.ok,false);
   assert.equal(opened,0);
   assert.deepEqual(await avatar(healthy.sessions[0].id),{src:null});
   assert.equal(avatars,1);
-  assert.match(click.message,/Full local Orca session data unavailable/);
+  assert.match(click.message,/Local sessions unavailable/);
 
   const beforeRevoked = readCount;
   grants.splice(grants.indexOf('agent:read'),1);

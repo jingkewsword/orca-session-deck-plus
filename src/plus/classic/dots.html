@@ -65,6 +65,11 @@
       </div>
     </form>
     <div id="session-scroll">
+      <p id="notice" role="status"></p>
+      <div id="refresh-recovery" hidden>
+        <span id="last-refresh"></span>
+        <button type="button" id="retry"></button>
+      </div>
       <p id="offline-alert" role="status" hidden></p>
       <main id="board">
         <svg id="links" aria-hidden="true"></svg>
@@ -75,7 +80,6 @@
         </section>
         <div id="deck" aria-label="Session lights" role="group"></div>
       </main>
-      <p id="notice" role="status"></p>
       <p id="feedback" role="status" hidden></p>
     </div>
     <div id="tooltip" role="tooltip" hidden></div>

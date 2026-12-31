@@ -20,7 +20,8 @@ test("without the full local runtime, Plus explains the offline state instead of
   try {
     const snapshot = await w.request("deck.get", {refresh: true});
     assert.equal(snapshot.sessions.length, 0);
-    assert.equal(snapshot.error, "Full local Orca session data unavailable (local_unavailable). Reopen this panel or refresh to retry.");
+    assert.equal(snapshot.error, "Local sessions unavailable. Check that Orca is running and retry.");
+    assert.equal(snapshot.checkedAt, 0);
     assert.equal(host.callsOf("workspace.list").length, 0);
     assert.equal(host.callsOf("workspace.open").length, 0);
   } finally { await w.deactivate(); }
