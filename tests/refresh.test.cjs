@@ -32,7 +32,7 @@ test('native refresh diagnostics require known stages and use fixed bilingual me
   assert.match(lastRefresh(+instant, 'en', en), /2025.*3:04:05/);
 });
 
-test('empty local success, paired outage, cache, failure and forced recovery through deck.paired', async t => {
+async function loadWorker(t) {
   const hook = registerHooks({
     resolve(specifier, context, next) {
       if (context.parentURL?.includes('/src/') && specifier.startsWith('.') && !/\.\w+$/.test(specifier))
@@ -41,7 +41,11 @@ test('empty local success, paired outage, cache, failure and forced recovery thr
     },
   });
   t.after(() => hook.deregister());
-  const { createDeckWorker } = await import('../src/plus/deck-worker.ts');
+  return import('../src/plus/deck-worker.ts');
+}
+
+test('empty local success, paired outage, cache, failure and forced recovery through deck.paired', async t => {
+  const { createDeckWorker } = await loadWorker(t);
   const { createPlusAdapter } = await import('../src/plus/adapter.ts');
   const handlers = new Map(), logs = [], statuses = [];
   let now = 1000, reads = 0, snapshot;
@@ -95,6 +99,63 @@ test('empty local success, paired outage, cache, failure and forced recovery thr
   assert.equal(panel.error, '');
   assert.deepEqual(snapshot.offlineDevices, []);
   assert.equal(reads, 5);
+});
+
+test('disabling paired computers cannot turn a timed-out refresh into a success', async t => {
+  const { createDeckWorker } = await loadWorker(t);
+  const handlers = new Map(), applied = [];
+  const blocked = Promise.withResolvers(), timeout = Promise.withResolvers();
+  let enabled = false, result, now = 1000;
+  t.mock.method(Date, 'now', () => now);
+  const worker = createDeckWorker(() => ({
+    setPaired(next) { const changed = enabled !== next; enabled = next; return changed; },
+    async inventory() {
+      if (!enabled) await blocked.promise;
+      return { sessions: [], warnings: [], offlineDevices: enabled ? ['Tablet'] : [] };
+    },
+  }));
+  const panel = deckRefresh((refresh, paired) => {
+    result = handlers.get('deck.paired')({ refresh, paired });
+    return paired ? result : timeout.promise;
+  }, value => applied.push(value), () => {});
+  worker.activate({
+    grantedCapabilities: [], commands: { register() {} }, events: { on: () => ({ dispose() {} }) },
+    panels: { handle: (name, fn) => handlers.set(name, fn), post: (_, value) => panel.receive(value) },
+    host: { call: async () => null },
+  });
+  t.after(() => { blocked.resolve(); panel.dispose(); worker.deactivate(); });
+  await panel.read(false, true);
+  now = 2000;
+  const read = panel.read(true, false);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(applied.length, 2);
+  assert.ok(applied[1].publication > applied[0].publication);
+  assert.equal(applied[1].offlineDevices, undefined);
+  assert.equal(applied[1].checkedAt, 1000);
+  timeout.reject({ code: 'timeout' });
+  await read;
+  assert.equal(panel.status, 'Refresh failed');
+  assert.match(panel.error, /timed out/);
+  assert.equal(panel.busy, false);
+  blocked.resolve();
+  await result;
+  assert.equal(applied.at(-1).checkedAt, 2000);
+  assert.equal(panel.error, '');
+  assert.equal(panel.status, '');
+});
+
+test('a new inventory push survives a lost reply, even within the same millisecond', async t => {
+  const reply = Promise.withResolvers();
+  const panel = deckRefresh(() => reply.promise, () => {}, () => {});
+  t.after(panel.dispose);
+  const first = { checkedAt: 500, publication: 1, error: null };
+  panel.receive(first);
+  const read = panel.read(true, false);
+  panel.receive({ ...first, publication: 2, inventoryChanged: true });
+  reply.reject({ code: 'timeout' });
+  await read;
+  assert.equal(panel.status, 'Refreshed');
+  assert.equal(panel.error, '');
 });
 
 test('overlapping preference changes, duplicate retry, old replies and automatic recovery', async t => {

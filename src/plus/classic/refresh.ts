@@ -22,6 +22,7 @@ export function deckRefresh(
 ) {
   let pending: { paired: boolean } | undefined;
   let publication = 0;
+  let lastInventory = 0;
   let error = "";
   let status = "";
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -33,8 +34,12 @@ export function deckRefresh(
     if (closed || (value.publication !== undefined && value.publication <= publication)) return;
     if (!value.checkedAt && !value.error) return;
     publication = value.publication ?? publication + 1;
-    error = value.error || "";
-    if (!pending) status = "";
+    // A cache-only update can remove rows, but cannot resolve a request failure.
+    if (value.inventoryChanged !== false) {
+      lastInventory = publication;
+      error = value.error || "";
+      if (!pending) status = "";
+    } else if (!error) error = value.error || "";
     apply(value);
   }
 
@@ -50,10 +55,11 @@ export function deckRefresh(
       value = await request(force, paired);
     } catch (reason) {
       if (pending !== attempt) return;
-      if (publication === before) error = requestFailure(reason);
+      if (lastInventory <= before) error = requestFailure(reason);
     }
     if (pending !== attempt) return;
     if (value && (value.publication !== undefined || publication === before)) receive(value);
+    if (force && lastInventory <= before && !error) error = requestFailure(undefined);
     pending = undefined;
     status = !force ? "" : error ? "Refresh failed" : "Refreshed";
     if (status === "Refreshed") timer = setTimeout(() => { status = ""; update(); }, 4000);

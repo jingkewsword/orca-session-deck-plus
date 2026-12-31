@@ -92,10 +92,10 @@ export function createDeckWorker(createAdapter: (orca: OrcaWorkerApi) => PlusDec
     }
     // Failures keep checkedAt. Order pushes and replies independently of that success time.
     let publication = Date.now();
-    async function publish() {
+    async function publish(inventoryChanged = false) {
       if (disposed) return snapshot;
       // Omit optional unset fields on the JSON wire, including native hostApiOnly.
-      snapshot = JSON.parse(JSON.stringify({ ...snapshot, publication: ++publication }));
+      snapshot = JSON.parse(JSON.stringify({ ...snapshot, publication: ++publication, inventoryChanged }));
       await updateStatusBar();
       if (!disposed) orca.panels.post("deck.changed", snapshot);
       return snapshot;
@@ -128,7 +128,7 @@ export function createDeckWorker(createAdapter: (orca: OrcaWorkerApi) => PlusDec
           error: inventoryFailure(error),
         };
       }
-      return publish();
+      return publish(true);
     }
     let opening: { id: string; controller: AbortController; remote: boolean } | null = null;
     const isPairedRow = (row: Session | undefined) => row?.hostId?.startsWith("runtime:") === true;

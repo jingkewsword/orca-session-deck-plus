@@ -30,10 +30,11 @@ change('          tooltip: "Session Deck — Orca session counts; toggle the rig
 // Orca uses advanced IPC serialization and validates panel responses with z.json().
 change('    async function publish() {',
   '    // Failures keep checkedAt. Order pushes and replies independently of that success time.\n' +
-  '    let publication = Date.now();\n    async function publish() {');
+  '    let publication = Date.now();\n    async function publish(inventoryChanged = false) {');
+change('      return publish();', '      return publish(true);');
 change('      await updateStatusBar();',
   '      // Omit optional unset fields on the JSON wire, including native hostApiOnly.\n' +
-  '      snapshot = JSON.parse(JSON.stringify({ ...snapshot, publication: ++publication }));\n' +
+  '      snapshot = JSON.parse(JSON.stringify({ ...snapshot, publication: ++publication, inventoryChanged }));\n' +
   '      await updateStatusBar();');
 change("`Sessions ${c.working} working${c.waiting ? ` · ${c.waiting} waiting` : \"\"}${c.error ? ` · ${c.error} error` : \"\"}`",
   "`Sessions ${c.working} working${c.waiting ? ` · ${c.waiting} waiting` : \"\"}${c.error ? ` · ${c.error} fail${c.error === 1 ? \"\" : \"s\"}` : \"\"}`");
