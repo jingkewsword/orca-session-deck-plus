@@ -2,8 +2,10 @@ import { organization } from "./organization";
 import { sessionMenu } from "./session-menu";
 import { panelLanguage } from "./language";
 import { sessionTiming } from "./session-timing";
+import { needsAttention } from "./attention";
 import { tooltipState } from "./tooltip-state";
 import { automaticAvatar, reconcileAvatars } from "./automatic-avatar";
+import { rangeControl } from "./range-control";
 import { visibleSessions } from "./model";
 import type { Relation, Session, Snapshot } from "./protocol";
 import { botAvatar, labelBotSession, readBotLayout, resolveLinks, splitLights, type BotLayout } from "./bot-layout";
@@ -40,11 +42,13 @@ const search = element("search", "input");
 const showNames = element("show-names", "input");
 const showConnections = element("show-connections", "input");
 const showTooltipSetting = element("show-tooltip", "input");
+const attentionOnly = element("needs-attention", "input");
 const unreadOnly = element("unread-only", "input");
 const hideInactiveBots = element("hide-inactive-bots", "input");
 const hidePausedBots = element("hide-paused-bots", "input");
 const hideSleepingWorkers = element("hide-sleeping-workers", "input");
-const completed = element("completed", "select");
+const completed = rangeControl(element("completed", "select"), element("range-editor", "div"),
+  element("custom-minutes", "input"), element("apply-range", "button"), saveControls);
 const state = element("state", "select");
 const layout = element("layout", "select");
 const sort = element("sort", "select");
@@ -258,13 +262,14 @@ function render() {
     notice.textContent = t(noticeError?.() || "Loading sessions…");
     return;
   }
+  const now = Date.now();
   const { pinned, concealed, ordinary } = prefs.partition(snapshot.sessions);
   const filtering = hideInactiveBots.checked && !["all", "hide"].includes(completed.value);
   // Keep the last display until the first active-session lookup settles.
   if (filtering && !currentResolved && !snapshot.error) return;
   let hiddenBots = new Set<string>();
   if (filtering && !snapshot.error && currentKnown) {
-    hiddenBots = inactiveBotRows(snapshot.sessions, snapshot.relations || [], completed.value, Date.now(), currentSessionId);
+    hiddenBots = inactiveBotRows(snapshot.sessions, snapshot.relations || [], completed.value, now, currentSessionId);
     lastHiddenBots = { window: completed.value, ids: hiddenBots };
   } else if (filtering && snapshot.error && lastHiddenBots?.window === completed.value) {
     hiddenBots = lastHiddenBots.ids;
@@ -273,13 +278,13 @@ function render() {
   }
   const query = search.value.trim().toLowerCase();
   const selected = ordinary
+    .filter(row => !attentionOnly.checked || (!noticeError && !snapshot?.error && needsAttention(row)))
     .filter(row => !unreadOnly.checked || row.unread === true)
     .filter(row => !hiddenBots.has(row.id))
     .filter(row => !(hidePausedBots.checked && row.pausedBot && row.botNeedsYou !== true && row.botNeedsYou !== null) && !(hideSleepingWorkers.checked && row.sleepingWorker))
     .map(row => labelBotSession(row, botLayout))
     .filter(row => !query || `${lightTitle(row)} ${row.title} ${row.workspace} ${row.provider}`.toLowerCase().includes(query));
   const group = splitLights(selected, botLayout);
-  const now = Date.now();
   const regular = visibleSessions(group.sessions, state.value, completed.value, now);
   const visibleBots = visibleSessions(group.bots, state.value, completed.value, now);
   const favorites = pinned.map(row => labelBotSession(row, botLayout));
@@ -426,6 +431,7 @@ async function readDeck(force: boolean) {
 
 filters.addEventListener("submit", event => event.preventDefault());
 function setSettingsOpen(open: boolean) {
+  if (!open) completed.reset();
   settingsOptions.hidden = !open;
   settingsToggle.setAttribute("aria-expanded", String(open));
 }
@@ -436,23 +442,28 @@ try {
   paired.checked = controls?.paired !== false;
   offlineNotices.checked = controls?.offlineNotices === true;
   showTooltipSetting.checked = controls?.showTooltip !== false;
+  attentionOnly.checked = controls?.needsAttention === true;
   unreadOnly.checked = controls?.unreadOnly === true;
   const saved = readControls(controls);
-  state.value = saved.state; completed.value = saved.completed; layout.value = saved.layout; sort.value = saved.sort;
+  state.value = saved.state; completed.restore(saved); layout.value = saved.layout; sort.value = saved.sort;
   showNames.checked = saved.showNames; showConnections.checked = saved.showConnections;
   hideInactiveBots.checked = saved.hideInactiveBots;
   hidePausedBots.checked = saved.hidePausedBots;
   hideSleepingWorkers.checked = saved.hideSleepingWorkers;
 } catch { /* Defaults remain usable when local storage is unavailable. */ }
-filters.addEventListener("input", () => {
-  try { localStorage.setItem(preferencesKey, JSON.stringify({ state: state.value, completed: completed.value, layout: layout.value, sort: sort.value,
+filters.addEventListener("input", event => {
+  if (completed.shouldSave(event.target)) saveControls();
+});
+function saveControls() {
+  try { localStorage.setItem(preferencesKey, JSON.stringify({ state: state.value, ...completed.preferences, layout: layout.value, sort: sort.value,
     paired: paired.checked, offlineNotices: offlineNotices.checked,
     showNames: showNames.checked, showConnections: showConnections.checked, showTooltip: showTooltipSetting.checked,
+    needsAttention: attentionOnly.checked,
     unreadOnly: unreadOnly.checked, hideInactiveBots: hideInactiveBots.checked, hidePausedBots: hidePausedBots.checked,
     hideSleepingWorkers: hideSleepingWorkers.checked })); } catch { /* No new storage capability. */ }
   if (!showTooltipSetting.checked) tooltip.hidden = true;
   render();
-});
+}
 paired.addEventListener("change", () => void readDeck(true));
 refresh.addEventListener("click", () => {
   hideTooltip();

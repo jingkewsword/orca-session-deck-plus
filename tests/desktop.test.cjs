@@ -84,7 +84,7 @@ test('CLI and mascot resolve only through the verified desktop, never beside the
   const files = [];
   const deps = {
     'node:path': h.paths, 'node:child_process': {}, 'node:crypto': require('node:crypto'),
-    './desktop.cjs': {desktopResources:h.read}, './bot-avatar.cjs': {},
+    './desktop.cjs': {desktopResources:h.read}, './bot-avatar.cjs': {}, './agent-attention.cjs': {},
     './metadata.cjs': {safePath:f=>!h.links.has(f)},
     'node:fs': {
       statSync: f => ({isFile:()=>true, size:8}),

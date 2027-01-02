@@ -1,6 +1,7 @@
 // v0.1.3 native rows contain the Orca session primary key, not the public provider handle.
 const { join } = require('node:path');
 const { safePath } = require('./metadata.cjs');
+const validTimestamp = value => Number.isSafeInteger(value) && value > 0;
 
 // The latest visible root turn owns both timestamps. Never search backwards for
 // a missing start or join a completed turn to the next working state.
@@ -24,9 +25,9 @@ const latestTurn = `(
 function readTurn(value) {
   if (!value) return;
   const [state, startedAt, completedAt] = JSON.parse(value);
-  if (!Number.isSafeInteger(startedAt) || startedAt <= 0) return;
+  if (!validTimestamp(startedAt)) return;
   if (state === 'running' && completedAt === null) return { startedAt };
-  if (state === 'completed' && Number.isSafeInteger(completedAt) && completedAt >= startedAt)
+  if (state === 'completed' && validTimestamp(completedAt) && completedAt >= startedAt)
     return { startedAt, completedAt };
 }
 
@@ -66,10 +67,9 @@ function readSessionTimestamps(profile, sessions) {
           !(row.tabId || row.canReopenChat || row.botTargetKey)) return row;
       const dates = query.get(row.sessionId, row.workspaceId);
       const turnTiming = readTurn(dates?.latestTurn);
-      const valid = value => Number.isSafeInteger(value) && value > 0;
       return dates ? { ...row, ...(turnTiming ? { turnTiming } : {}),
-        ...(valid(dates.createdAt) ? { createdAt: dates.createdAt } : {}),
-        ...(valid(dates.lastMessageAt) ? { lastMessageAt: dates.lastMessageAt } : {}) } : row;
+        ...(validTimestamp(dates.createdAt) ? { createdAt: dates.createdAt } : {}),
+        ...(validTimestamp(dates.lastMessageAt) ? { lastMessageAt: dates.lastMessageAt } : {}) } : row;
     });
   } catch {
     // Older journal schemas and runtimes without SQLite still support title sorting.
@@ -79,4 +79,4 @@ function readSessionTimestamps(profile, sessions) {
   }
 }
 
-module.exports = { readSessionTimestamps };
+module.exports = { readSessionTimestamps, validTimestamp };

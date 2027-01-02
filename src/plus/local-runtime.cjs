@@ -5,7 +5,9 @@ const { connectLocal } = require('./local-connection.cjs');
 const { avatarKey, mascotId, createBotAvatarCache } = require('./bot-avatar.cjs');
 const { readDesktopMascot } = require('./paired-bots.cjs');
 const { readSessionTimestamps } = require('./native-timestamps.cjs');
+const { statusOf } = require('./session-status.cjs');
 const { annotateChatAttention, readChatAttention } = require('./bot-attention.cjs');
+const { agentNeedsAttention } = require('./agent-attention.cjs');
 
 const { ordinaryChats } = require('./ordinary-chats.cjs');
 const bare = value => String(value || '').replace(/^orca_session_id:/, '');
@@ -18,17 +20,6 @@ function matchingWorkspaces(ps, id) {
 }
 const key = (workspace, pane) => JSON.stringify([workspace, pane]);
 const currentId = pane => /^structured-agent-session-(?!bot-group-member-)([^:]+):[^:]+$/.exec(pane || '')?.[1];
-function statusOf(agent) {
-  if (agent.interrupted) return 'idle';
-  if (agent.state === 'done') {
-    if (agent.mainAgent?.outcome === 'failure') return 'error';
-    if (['cancellation', 'superseded'].includes(agent.mainAgent?.outcome)) return 'idle';
-    if (['unconfirmed', 'interruption'].includes(agent.mainAgent?.outcome)) return 'unknown';
-    return 'done';
-  }
-  return ['waiting', 'blocked', 'permission'].includes(agent.state) ? 'waiting'
-    : ['working', 'running'].includes(agent.state) ? 'working' : 'unknown';
-}
 function markedUnread(agent, pane, marks) {
   if (typeof agent.activity?.unread === 'boolean') return agent.activity.unread;
   const at = Number(agent.stateStartedAt);
@@ -111,6 +102,7 @@ function projectInventory(inventory, tabsResult, contexts = {}, marks = null) {
         tabId: exactTab?.id || null, runtimeId: inventory.runtimeId,
         botHome: workspace.botHome === true, botName: workspace.bot || null,
         status: statusOf(agent), stateChangedAt: Number(agent.stateStartedAt) || 0,
+        agentNeedsAttention: agentNeedsAttention(agent),
         unread: markedUnread(agent, paneKey, marks),
         parentPaneKey: contexts[paneKey]?.parentPaneKey || agent.parentPaneKey || null,
       });
@@ -133,6 +125,7 @@ function projectInventory(inventory, tabsResult, contexts = {}, marks = null) {
           provider: tab.agent || 'agent', sessionId: tab.sessionId, terminalId: null, paneKey, tabId: tab.id,
           runtimeId: inventory.runtimeId, botHome: workspace.botHome === true, botName: workspace.bot || null,
           status: statusOf(status), stateChangedAt: Number(status.mainAgent?.stateStartedAt) || 0,
+          agentNeedsAttention: agentNeedsAttention(status),
           unread: typeof tab.unread === 'boolean' ? tab.unread : null,
           parentPaneKey: paneKey ? contexts[paneKey]?.parentPaneKey || null : null, tabOnly: true,
         });

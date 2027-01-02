@@ -3,6 +3,7 @@ import type { Session as BaseSession, Snapshot as BaseSnapshot } from "../../pro
 export type { Relation, Status } from "../../protocol";
 export type Session = BaseSession & {
   botNeedsYou?: boolean | null;
+  agentNeedsAttention?: true;
   remoteLabel?: string;
   turnTiming?: { startedAt: number; completedAt?: number };
 };
