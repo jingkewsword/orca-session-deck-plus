@@ -16,17 +16,20 @@ test('only verified, unique owner/chat pairs read active native attention; no it
   for (const [owner,chat,state,forAccounts,snooze] of [
     ['a','orca_session_id:early','needs_you',null,99], ['a','future','needs_you',null,101],
     ['a','done','done',null,null], ['b','another','needs_you',null,null],
+    ['a','open','open',null,null],
     ['a','other-human','needs_you','["mate"]',null], ['a','broken','needs_you',null,'bad-time']
   ]) add.run(owner,chat,state,forAccounts,snooze,'unrequested private content');
   db.close();
   const row = id => ({id,hostId:'local',botHome:true,navigation:'bot',botId:'a',botTargetKey:JSON.stringify(['a',id])});
-  const rows = ['early','future','done','another','other-human','broken','dupe','orca_session_id:dupe'].map(row);
+  const rows = ['early','future','done','another','other-human','broken','open','dupe','orca_session_id:dupe'].map(row);
   rows.push({...row('terminal'),terminalId:'term_1'}, {...row('remote'),hostId:'remote'});
   const applied = annotateChatAttention(rows, pairs => {
-    assert.equal(pairs.length, 6);
+    assert.equal(pairs.length, 7);
     return readChatAttention(dir,pairs,100);
   });
-  assert.deepEqual(applied.map(r=>r.botNeedsYou), [true,false,false,false,false,null,null,null,undefined,undefined]);
+  assert.deepEqual(applied.map(r=>r.botNeedsYou), [true,false,false,false,false,null,false,null,null,undefined,undefined]);
+  const { needsAttention } = require('../src/plus/classic/attention.ts');
+  assert.deepEqual(applied.filter(needsAttention).map(r => r.id), ['early']);
   assert.ok(!JSON.stringify(applied).includes('unrequested private content'));
   assert.equal(annotateChatAttention(rows, () => { throw Error('unsupported'); })[0].botNeedsYou,null);
 });

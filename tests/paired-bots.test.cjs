@@ -86,6 +86,19 @@ test('local first, offline host isolated, only Bot metadata reaches the panel', 
   assert.ok(!JSON.stringify({ rows, warnings }).includes('private'));
 });
 
+test('paired attention uses the current agent, never the Bot workspace or an older outcome', async () => {
+  const { needsAttention } = require('../src/plus/classic/attention.ts');
+  const mainAgent = { state: 'done', outcome: 'failure', stateStartedAt: 100 };
+  for (const [state, expected] of [['permission', true], ['blocked', true], ['done', true], ['working', false]]) {
+    const row = { ...agent, state, stateStartedAt: 100, ...(state === 'done' || state === 'working' ? { mainAgent } : {}) };
+    const f = await fixture({ hosts: [host], home: { ...home, status: 'permission', agents: [row] } });
+    assert.equal(needsAttention(f.rows[0]), expected);
+    assert.equal(f.rows[0].botNeedsYou, undefined);
+    assert.deepEqual(f.writes, []);
+    f.paired.dispose();
+  }
+});
+
 test('same IDs on two hosts stay distinct, reveal and verify the requested tab only', async () => {
   const f = await fixture();
   const [a, b] = f.rows;
@@ -166,6 +179,7 @@ test('Windows uses only the paired client bundled beside Orca.exe', async () => 
     'node:fs': { statSync: () => ({isFile:()=>true}) },
     './desktop.cjs': { desktopResources: () => path.dirname(path.dirname(root)) },
     "./bot-avatar.cjs": require("../src/plus/bot-avatar.cjs"),
+    './agent-attention.cjs': require('../src/plus/agent-attention.cjs'),
     'node:path': path,
     './metadata.cjs': { safePath: file => files.push(file), uuid: () => true },
     [store + '-execution.js']: { environmentStoreRunsInline: () => true },

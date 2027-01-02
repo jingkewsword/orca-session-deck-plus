@@ -87,7 +87,7 @@ module.exports = async function organizationSmoke(browser, url) {
     Object.assign(owner, { lastMessageAt: Date.now() - 7200000, botId: 'o', botNeedsYou: false, unread: false });
     window.callbacks.forEach(fn => fn(window.fixture));
   });
-  const filters = { state: 'working', completed: 'hide', search: 'absent', 'unread-only': true,
+  const filters = { state: 'working', completed: 'hide', search: 'absent', 'unread-only': true, 'needs-attention': true,
     'hide-paused-bots': true, 'hide-sleeping-workers': true, 'hide-inactive-bots': true };
   for (const [name, value] of Object.entries(filters)) {
     await set({ [name]: value });
@@ -115,7 +115,7 @@ module.exports = async function organizationSmoke(browser, url) {
   await hidden.click();
   await menu.getByText(/Restore/).click();
   assert.deepEqual(await ids(), ['read']);
-  await set({ language: 'zh', layout: 'grid', state: 'all', completed: 'all', 'unread-only': false,
+  await set({ language: 'zh', layout: 'grid', state: 'all', completed: 'all', 'unread-only': false, 'needs-attention': false,
     'hide-paused-bots': false, 'hide-sleeping-workers': false, 'hide-inactive-bots': false });
   await right('parent');
   await menu.getByText('置顶', { exact: true }).click();

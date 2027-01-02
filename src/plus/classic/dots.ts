@@ -1,6 +1,7 @@
 import { organization } from "./organization";
 import { sessionMenu } from "./session-menu";
 import { panelLanguage } from "./language";
+import { needsAttention } from "./attention";
 import { tooltipState } from "./tooltip-state";
 import { automaticAvatar, reconcileAvatars } from "./automatic-avatar";
 import { rangeControl } from "./range-control";
@@ -40,6 +41,7 @@ const search = element("search", "input");
 const showNames = element("show-names", "input");
 const showConnections = element("show-connections", "input");
 const showTooltipSetting = element("show-tooltip", "input");
+const attentionOnly = element("needs-attention", "input");
 const unreadOnly = element("unread-only", "input");
 const hideInactiveBots = element("hide-inactive-bots", "input");
 const hidePausedBots = element("hide-paused-bots", "input");
@@ -274,6 +276,7 @@ function render() {
   }
   const query = search.value.trim().toLowerCase();
   const selected = ordinary
+    .filter(row => !attentionOnly.checked || (!noticeError && !snapshot?.error && needsAttention(row)))
     .filter(row => !unreadOnly.checked || row.unread === true)
     .filter(row => !hiddenBots.has(row.id))
     .filter(row => !(hidePausedBots.checked && row.pausedBot && row.botNeedsYou !== true && row.botNeedsYou !== null) && !(hideSleepingWorkers.checked && row.sleepingWorker))
@@ -437,6 +440,7 @@ try {
   paired.checked = controls?.paired !== false;
   offlineNotices.checked = controls?.offlineNotices === true;
   showTooltipSetting.checked = controls?.showTooltip !== false;
+  attentionOnly.checked = controls?.needsAttention === true;
   unreadOnly.checked = controls?.unreadOnly === true;
   const saved = readControls(controls);
   state.value = saved.state; completed.restore(saved); layout.value = saved.layout; sort.value = saved.sort;
@@ -452,6 +456,7 @@ function saveControls() {
   try { localStorage.setItem(preferencesKey, JSON.stringify({ state: state.value, ...completed.preferences, layout: layout.value, sort: sort.value,
     paired: paired.checked, offlineNotices: offlineNotices.checked,
     showNames: showNames.checked, showConnections: showConnections.checked, showTooltip: showTooltipSetting.checked,
+    needsAttention: attentionOnly.checked,
     unreadOnly: unreadOnly.checked, hideInactiveBots: hideInactiveBots.checked, hidePausedBots: hidePausedBots.checked,
     hideSleepingWorkers: hideSleepingWorkers.checked })); } catch { /* No new storage capability. */ }
   if (!showTooltipSetting.checked) tooltip.hidden = true;

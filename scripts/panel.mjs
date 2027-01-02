@@ -31,7 +31,9 @@ function render(name, source) {
       '          <div id="range-editor" hidden>\n' +
       '            <label>Whole minutes (1–525600) <input id="custom-minutes" type="text" inputmode="numeric" autocomplete="off"></label>\n' +
       '            <button type="button" id="apply-range">Apply</button>\n' +
-      '          </div>\n          <label><input id="hide-inactive-bots"');
+      '          </div>\n' +
+      '          <label><input id="needs-attention" type="checkbox"> Needs attention</label>\n' +
+      '          <label><input id="hide-inactive-bots"');
     const display = '        <fieldset class="settings-group">\n          <legend>Display</legend>';
     source = replaceOne(source, display,
       '        <label class="language-row">Language <select id="language"><option value="auto">Follow Orca</option><option value="en">English</option><option value="zh">简体中文</option></select></label>\n' + display);
@@ -55,6 +57,8 @@ function render(name, source) {
       '#custom-minutes { width: 8ch; min-width: 6ch; flex: 1; }\n' +
       '#custom-minutes[aria-invalid="true"] { border-color: var(--orca-destructive, #c33); }\n' +
       '#apply-range:disabled { cursor: default; opacity: .55; }\n';
+    source = replaceOne(source, '.settings-group label:has(#hide-sleeping-workers)',
+      '.settings-group label:has(#needs-attention, #hide-sleeping-workers)');
     source = replaceOne(source, '#settings-options {\n  --check-fill:', '#filters {\n  --check-fill:');
     source = replaceOne(source, '  display: grid;\n  gap: 10px;', '}\n#settings-options {\n  display: grid;\n  gap: 10px;');
     source = source.replaceAll('.settings-group input', '#filters label input')
@@ -211,6 +215,16 @@ const offlineAlert = element("offline-alert", "p");`);
     '  unreadOnly.checked = controls?.unreadOnly === true;\n  const saved = readControls(controls);');
   source = replaceOne(source, '    hideInactiveBots: hideInactiveBots.checked,',
     '    unreadOnly: unreadOnly.checked, hideInactiveBots: hideInactiveBots.checked,');
+  source = 'import { needsAttention } from "./attention";\n' + source;
+  source = replaceOne(source, 'const unreadOnly =',
+    'const attentionOnly = element("needs-attention", "input");\nconst unreadOnly =');
+  source = replaceOne(source, '    .filter(row => !unreadOnly.checked',
+    '    .filter(row => !attentionOnly.checked || (!noticeError && !snapshot?.error && needsAttention(row)))\n' +
+    '    .filter(row => !unreadOnly.checked');
+  source = replaceOne(source, '  unreadOnly.checked =',
+    '  attentionOnly.checked = controls?.needsAttention === true;\n  unreadOnly.checked =');
+  source = replaceOne(source, '    unreadOnly: unreadOnly.checked,',
+    '    needsAttention: attentionOnly.checked,\n    unreadOnly: unreadOnly.checked,');
   source = 'import { panelLanguage } from "./language";\n' + source;
   source = replaceOne(source, "const deck = element",
     "const languageSelect = element(\"language\", \"select\");\nconst { t, sync } = panelLanguage(languageSelect, () => (orca as { locale?: string }).locale);\nconst deck = element");

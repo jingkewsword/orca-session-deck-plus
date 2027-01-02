@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { safePath, uuid } = require('./metadata.cjs');
+const { agentNeedsAttention } = require('./agent-attention.cjs');
 const { avatarKey, mascotId, createBotAvatarCache } = require('./bot-avatar.cjs');
 
 // Resolve only modules shipped next to the desktop verified by connectLocal.
@@ -130,6 +131,7 @@ function createPairedBots({ authorize: allowed, changed, focused, statusOf, curr
           title: clean(tab?.customTitle || tab?.title || agent.conversationName) || sid.slice(0, 8),
           provider: clean(agent.agentType) || 'agent', sessionId: sid, terminalId: null, tabId, navigation: 'bot',
           stateChangedAt: Number(agent.stateStartedAt) || 0, status: statusOf(agent),
+          agentNeedsAttention: agentNeedsAttention(agent),
           unread: typeof agent.activity?.unread === 'boolean' ? agent.activity.unread : null
         });
       }

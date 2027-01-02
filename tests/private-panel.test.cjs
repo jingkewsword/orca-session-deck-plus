@@ -73,6 +73,22 @@ test('custom minutes roll across midnight for individual rows and inactive Bots 
     assert.equal(inactiveBotRows(pair, [parentLink], control.value, time + offset, null).has(bot.id), offset === 1);
 });
 
+test('attention uses the applied window while a custom duration is being edited', () => {
+  const { needsAttention } = require('../src/plus/classic/attention.ts');
+  const picker = timePicker({ completed: '1080' });
+  const waiting = { ...child, status: 'waiting', agentNeedsAttention: true };
+  const failed = { ...child, id: 'failure', status: 'error', agentNeedsAttention: true };
+  const rows = [waiting, failed, { ...bot, botNeedsYou: true }, { ...child, unread: true }];
+  const matches = () => visibleSessions(rows.filter(needsAttention), 'all', picker.control.value, now);
+  picker.choose('custom');
+  picker.type('95');
+  assert.deepEqual(matches(), rows.slice(0, 3));
+  picker.apply.dispatchEvent(new Event('click'));
+  assert.deepEqual(matches(), [waiting, rows[2]]);
+  picker.type('150');
+  assert.deepEqual(matches(), [waiting, rows[2]]);
+});
+
 test('custom drafts stay separate from saved filters, Apply and Enter survive preset round trips', () => {
   const picker = timePicker({ completed: '1080' });
   picker.choose('custom');
