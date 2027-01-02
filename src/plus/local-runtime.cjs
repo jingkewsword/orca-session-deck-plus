@@ -5,6 +5,7 @@ const { connectLocal } = require('./local-connection.cjs');
 const { avatarKey, mascotId, createBotAvatarCache } = require('./bot-avatar.cjs');
 const { readDesktopMascot } = require('./paired-bots.cjs');
 const { readSessionTimestamps } = require('./native-timestamps.cjs');
+const { statusOf } = require('./session-status.cjs');
 const { annotateChatAttention, readChatAttention } = require('./bot-attention.cjs');
 const { agentNeedsAttention } = require('./agent-attention.cjs');
 
@@ -19,17 +20,6 @@ function matchingWorkspaces(ps, id) {
 }
 const key = (workspace, pane) => JSON.stringify([workspace, pane]);
 const currentId = pane => /^structured-agent-session-(?!bot-group-member-)([^:]+):[^:]+$/.exec(pane || '')?.[1];
-function statusOf(agent) {
-  if (agent.interrupted) return 'idle';
-  if (agent.state === 'done') {
-    if (agent.mainAgent?.outcome === 'failure') return 'error';
-    if (['cancellation', 'superseded'].includes(agent.mainAgent?.outcome)) return 'idle';
-    if (['unconfirmed', 'interruption'].includes(agent.mainAgent?.outcome)) return 'unknown';
-    return 'done';
-  }
-  return ['waiting', 'blocked', 'permission'].includes(agent.state) ? 'waiting'
-    : ['working', 'running'].includes(agent.state) ? 'working' : 'unknown';
-}
 function markedUnread(agent, pane, marks) {
   if (typeof agent.activity?.unread === 'boolean') return agent.activity.unread;
   const at = Number(agent.stateStartedAt);

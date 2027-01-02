@@ -35,6 +35,20 @@ function readEvidence(profile, ids) {
   } finally { domain.close(); ledger?.close(); }
 }
 
+// Shared ledger proof. The panel additionally reconciles live edges, saved
+// locations and Bot targets. A standalone reader has no such evidence.
+function dispatchOwners(history, workspaces, validId = uuid) {
+  const owners = new Map(), conflicts = new Set();
+  for (const { parent, child, workspace, pane, host, kind } of history) {
+    const prefix = 'structured-agent-session-' + child + ':';
+    if (kind !== 'local' || host !== 'local' || workspace !== workspaces.get(child) ||
+        typeof pane !== 'string' || !pane.startsWith(prefix) || pane.length === prefix.length || !validId(parent) ||
+        (owners.has(child) && owners.get(child) !== parent)) conflicts.add(child);
+    owners.set(child, parent);
+  }
+  return { owners, conflicts };
+}
+
 function reconcile(data, tabs, saved, { workspaces, history }) {
   const rows = new Map(), duplicates = new Set(), tabIds = new Set();
   for (const snapshot of tabs) for (const tab of snapshot.tabs) {
@@ -52,7 +66,8 @@ function reconcile(data, tabs, saved, { workspaces, history }) {
         row.hostId !== 'local' || row.terminalPane || row.terminalId || row.status === 'offline' ||
         !row.paneKey?.startsWith('structured-agent-session-' + id + ':')) rows.delete(id);
   }
-  const cache = new Map(), conflicts = new Set();
+  const cache = new Map();
+  const { owners, conflicts } = dispatchOwners(history, workspaces);
   for (const entry of saved) {
     const [p, pw, c, cw] = entry;
     // Only a missing primary record proves deletion. A changed or unavailable
@@ -60,13 +75,6 @@ function reconcile(data, tabs, saved, { workspaces, history }) {
     if (workspaces.get(p) === undefined || workspaces.get(c) === undefined) continue;
     if (workspaces.get(p) !== pw || workspaces.get(c) !== cw) conflicts.add(c);
     cache.set(c, entry);
-  }
-  const owners = new Map();
-  for (const { parent, child, workspace, pane, host, kind } of history) {
-    if (kind !== 'local' || host !== 'local' || workspace !== workspaces.get(child) ||
-        !pane?.startsWith('structured-agent-session-' + child + ':') || !uuid(parent) ||
-        (owners.has(child) && owners.get(child) !== parent)) conflicts.add(child);
-    owners.set(child, parent);
   }
   const byId = new Map([...rows.values()].map(r => [r.id, r]));
   const bot = r => r?.botHome && r.botId && r.botTargetKey === JSON.stringify([r.botId, r.sessionId]);
@@ -104,4 +112,4 @@ async function remember(profile, data, tabs, storage) {
     if (JSON.stringify(saved) !== JSON.stringify(next)) await storage.set(key, next);
   } catch { /* Incompatible schema or unavailable storage: keep the live inventory. */ }
 }
-module.exports = { remember, reconcile };
+module.exports = { remember, reconcile, dispatchOwners };

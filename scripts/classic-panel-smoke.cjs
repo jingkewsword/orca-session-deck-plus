@@ -249,7 +249,7 @@ const avatarPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
     await page.locator('[aria-current="true"]').waitFor({ state: 'detached' });
     assert.equal(await page.locator('#inventory-count').textContent(), '5 / 5 sessions');
     assert.deepEqual(await page.locator('#filters input, #filters select').evaluateAll(nodes => nodes.map(node => node.id)),
-      ['language', 'layout', 'sort', 'show-names', 'show-connections', 'show-tooltip', 'state', 'completed',
+      ['language', 'layout', 'sort', 'show-names', 'show-connections', 'show-tooltip', 'state', 'completed', 'custom-minutes',
         'needs-attention', 'hide-inactive-bots', 'hide-paused-bots', 'hide-sleeping-workers', 'paired', 'offline-notices', 'search', 'unread-only']);
     const settingsBox = await page.locator('#settings-options').boundingBox();
     const searchBox = await page.locator('#search').boundingBox();

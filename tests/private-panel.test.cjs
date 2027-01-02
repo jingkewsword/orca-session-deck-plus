@@ -11,6 +11,9 @@ const hook = registerHooks?.({
 });
 const { inactiveBotRows } = require('../src/plus/classic/inactive-bots.ts');
 const { readControls } = require('../src/plus/classic/light-visuals.ts');
+const { rangeControl } = require('../src/plus/classic/range-control.ts');
+const { timeRangeStart } = require('../src/plus/classic/filter-settings.ts');
+const { translate } = require('../src/plus/classic/language.ts');
 const { counts, visibleSessions } = require('../src/plus/classic/model.ts');
 hook?.deregister();
 
@@ -24,7 +27,7 @@ test('18 hours survives reload and includes exactly the rolling cutoff across mi
   const html = require('node:fs').readFileSync(require.resolve('../src/plus/classic/dots.html'), 'utf8');
   const menu = html.split('id="completed"')[1].split('</select>')[0];
   assert.deepEqual([...menu.matchAll(/option value="([^"]+)"/g)].map(m => m[1]),
-    ['hide', '30', '60', '180', '360', '1080', 'today', '4320', 'all']);
+    ['hide', '30', '60', '180', '360', '1080', 'today', '4320', 'custom', 'all']);
   const prefs = readControls(JSON.parse(JSON.stringify({ completed: '1080', hideInactiveBots: true })));
   assert.equal(prefs.completed, '1080');
   assert.equal(prefs.hideInactiveBots, true);
@@ -35,6 +38,108 @@ test('18 hours survives reload and includes exactly the rolling cutoff across mi
   assert.deepEqual(visibleSessions(rows, 'all', 'today', time), []);
   for (const offset of [0, 1])
     assert.equal(inactiveBotRows(rows, [parentLink], prefs.completed, time + offset, null).has(bot.id), offset === 1);
+});
+
+function timePicker(saved) {
+  const select = {}, editor = {}, input = new EventTarget(), apply = new EventTarget();
+  input.setAttribute = (key, value) => { input[key] = value; };
+  const writes = [];
+  const control = rangeControl(select, editor, input, apply, () => writes.push(control.preferences));
+  control.restore(readControls(JSON.parse(JSON.stringify(saved))));
+  function edit(target, value) {
+    target.value = value;
+    if (control.shouldSave(target)) writes.push(control.preferences);
+  }
+  return { control, editor, input, apply, writes, choose: value => edit(select, value), type: value => edit(input, value) };
+}
+
+test('custom minutes roll across midnight for individual rows and inactive Bots after reload', () => {
+  const { control } = timePicker({ completed: 'custom', customMinutes: 95 });
+  const time = new Date(2026, 11, 30, 1).getTime();
+  const edge = time - 95 * 60000;
+  const pair = [{ ...bot, lastMessageAt: edge }, { ...child, lastMessageAt: edge - 1 }];
+  const rows = [...pair, { ...bot, id: 'sibling', lastMessageAt: edge - 1, stateChangedAt: time, unread: true },
+    { ...child, id: 'status', lastMessageAt: null, stateChangedAt: edge },
+    { ...child, id: 'created', status: 'unknown', lastMessageAt: null, createdAt: time },
+    { ...child, id: 'missing', status: 'offline', lastMessageAt: null, stateChangedAt: time },
+    { ...child, id: 'future', lastMessageAt: time + 60000 },
+    { ...child, id: 'working', status: 'working' }, { ...child, id: 'waiting', status: 'waiting' },
+    { ...bot, id: 'attention', botNeedsYou: true }];
+  const visible = (offset, state = 'all') => visibleSessions(rows, state, control.value, time + offset).map(row => row.id);
+  assert.deepEqual(visible(0), ['bot', 'status', 'created', 'working', 'waiting', 'attention']);
+  assert.deepEqual(visible(1), ['created', 'working', 'waiting', 'attention']);
+  assert.deepEqual(visible(15000, 'waiting'), ['waiting', 'attention']);
+  for (const offset of [0, 1])
+    assert.equal(inactiveBotRows(pair, [parentLink], control.value, time + offset, null).has(bot.id), offset === 1);
+});
+
+test('attention uses the applied window while a custom duration is being edited', () => {
+  const { needsAttention } = require('../src/plus/classic/attention.ts');
+  const picker = timePicker({ completed: '1080' });
+  const waiting = { ...child, status: 'waiting', agentNeedsAttention: true };
+  const failed = { ...child, id: 'failure', status: 'error', agentNeedsAttention: true };
+  const rows = [waiting, failed, { ...bot, botNeedsYou: true }, { ...child, unread: true }];
+  const matches = () => visibleSessions(rows.filter(needsAttention), 'all', picker.control.value, now);
+  picker.choose('custom');
+  picker.type('95');
+  assert.deepEqual(matches(), rows.slice(0, 3));
+  picker.apply.dispatchEvent(new Event('click'));
+  assert.deepEqual(matches(), [waiting, rows[2]]);
+  picker.type('150');
+  assert.deepEqual(matches(), [waiting, rows[2]]);
+});
+
+test('custom drafts stay separate from saved filters, Apply and Enter survive preset round trips', () => {
+  const picker = timePicker({ completed: '1080' });
+  picker.choose('custom');
+  assert.equal(picker.editor.hidden, false);
+  for (const invalid of ['', ' ', '-1', '0', '1.5', '1e2', '0x10', 'NaN', 'Infinity', '525601', '9'.repeat(400)]) {
+    picker.type(invalid);
+    assert.equal(picker.apply.disabled, true);
+    assert.equal(picker.input['aria-invalid'], 'true');
+    picker.apply.dispatchEvent(new Event('click'));
+  }
+  picker.type('95');
+  assert.equal(picker.control.value, '1080');
+  assert.equal(picker.control.shouldSave(new EventTarget()), true);
+  assert.equal(picker.control.preferences.completed, '1080');
+  assert.deepEqual(picker.writes, []);
+  picker.apply.dispatchEvent(new Event('click'));
+  assert.deepEqual(picker.writes, [{ completed: 'custom', customMinutes: 95 }]);
+  picker.type('0');
+  picker.control.reset();
+  assert.equal(picker.input.value, '95');
+  picker.choose('today');
+  assert.equal(picker.editor.hidden, true);
+  const reopened = timePicker(picker.writes.at(-1));
+  assert.equal(reopened.control.value, 'today');
+  reopened.choose('custom');
+  assert.equal(reopened.input.value, '95');
+  reopened.type('120');
+  reopened.input.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Enter' }));
+  assert.equal(timePicker(reopened.writes[0]).control.value, 'custom:120');
+});
+
+test('legacy values, custom bounds, corrupt preferences and labels', () => {
+  for (const completed of ['hide', '30', '60', '180', '360', '1080', 'today', '4320', 'all'])
+    assert.equal(timePicker({ completed }).control.value, completed);
+  for (const customMinutes of [1, 525600]) {
+    const { control } = timePicker({ completed: 'custom', customMinutes });
+    assert.equal(timeRangeStart(control.value, now), now - customMinutes * 60000);
+    assert.equal(timeRangeStart(control.value, NaN), null);
+  }
+  for (const customMinutes of [undefined, null, false, '45', {}, [], NaN, Infinity, -1, 0, .5, 525601, Number.MAX_VALUE]) {
+    const saved = readControls({ completed: 'custom', customMinutes, hideInactiveBots: true });
+    assert.equal(saved.completed, '60');
+    assert.equal(saved.customMinutes, undefined);
+    assert.equal(saved.hideInactiveBots, true);
+    assert.equal(readControls({ completed: '1080', customMinutes }).completed, '1080');
+  }
+  for (const completed of ['custom:95', '95', 1080, '', null, {}])
+    assert.equal(readControls({ completed }).completed, '60');
+  assert.equal(translate('Custom', 'zh'), '自定义');
+  assert.equal(translate('Whole minutes (1–525600)', 'zh'), '分钟（1–525600 的整数）');
+  assert.equal(translate('Apply', 'zh'), '应用');
 });
 
 test('30 minutes applies independently to every Bot chat, worker and unknown tab even when siblings are active', () => {

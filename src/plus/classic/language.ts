@@ -51,6 +51,9 @@ const chinese = new Map(Object.entries({
   "18 hours": "18 小时",
   "Today": "今天",
   "3 days": "3 天",
+  "Custom": "自定义",
+  "Whole minutes (1–525600)": "分钟（1–525600 的整数）",
+  "Apply": "应用",
   "Uses Time range; All or Hidden disables time-based hiding": "按时间范围隐藏，选择「全部」或「隐藏」时停用此规则",
   "Hide inactive bots": "隐藏不活跃的 Bot",
   "Hide paused bots": "隐藏已暂停的 Bot",
@@ -187,7 +190,7 @@ export function panelLanguage(select: HTMLSelectElement, locale: () => string | 
       const value = el.getAttribute(attr);
       if (value) bindings.push(() => el.setAttribute(attr, t(value)));
     }
-    if (!el.matches("label, legend, option, h2, summary span")) continue;
+    if (!el.matches("label, legend, option, h2, summary span, #apply-range")) continue;
     for (const node of el.childNodes) {
       const value = node.nodeValue;
       if (node.nodeType === Node.TEXT_NODE && value?.trim())
