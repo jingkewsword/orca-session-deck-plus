@@ -24,6 +24,8 @@ const chinese = new Map(Object.entries({
   "Sessions without a timestamp appear last in time-based sorts.": "按时间排序时，无时间戳的会话排在最后。",
   "Default": "默认",
   "Last message": "最后消息",
+  "Last activity": "最后活动",
+  "Elapsed": "本轮耗时",
   "Creation time": "创建时间",
   "Name A–Z": "名称 A–Z",
   "Show names": "显示名称",

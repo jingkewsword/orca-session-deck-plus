@@ -225,11 +225,13 @@ const offlineAlert = element("offline-alert", "p");`);
     '  attentionOnly.checked = controls?.needsAttention === true;\n  unreadOnly.checked =');
   source = replaceOne(source, '    unreadOnly: unreadOnly.checked,',
     '    needsAttention: attentionOnly.checked,\n    unreadOnly: unreadOnly.checked,');
-  source = 'import { panelLanguage } from "./language";\n' + source;
+  source = 'import { panelLanguage } from "./language";\nimport { sessionTiming } from "./session-timing";\n' + source;
   source = replaceOne(source, "const deck = element",
     "const languageSelect = element(\"language\", \"select\");\nconst { t, sync } = panelLanguage(languageSelect, () => (orca as { locale?: string }).locale);\nconst deck = element");
+  source = replaceOne(source, "  tooltip.textContent =",
+    '  const timing = !snapshot || snapshot.error || noticeError ? "" : sessionTiming(row, t, snapshot.checkedAt);\n  tooltip.textContent =');
   source = replaceOne(source, "${tooltipState(row)}\\n${action}",
-    "${tooltipState(row, t)}\\n${t(action)}");
+    "${tooltipState(row, t)}\\n${timing}${t(action)}");
   source = replaceOne(source, "feedback.textContent = \"Opening session…\";",
     "feedback.textContent = t(\"Opening session…\");");
   source = replaceOne(source, "feedback.textContent = result.message;",
@@ -263,7 +265,20 @@ const offlineAlert = element("offline-alert", "p");`);
   source = replaceOne(source, "\" The Orca worker is unavailable (\" + code + \").\"",
     "t(\" The Orca worker is unavailable\") + \" (\" + code + \").\"");
   source = replaceOne(source, "const currentTimer = setInterval(() => { void readCurrentSession(); }, 1500);",
-    "function updateLanguage() {\n  if (!sync()) return;\n  feedback.hidden = true;\n  refreshStatus.textContent = refresh.dataset.state === \"busy\" ? t(\"Refreshing…\") : \"\";\n  hideTooltip();\n  render();\n}\nlanguageSelect.addEventListener(\"change\", updateLanguage);\nconst currentTimer = setInterval(() => { updateLanguage(); void readCurrentSession(); }, 1500);");
+    `function updateLanguage() {
+  if (!sync()) return;
+  feedback.hidden = true;
+  refreshStatus.textContent = refresh.dataset.state === "busy" ? t("Refreshing…") : "";
+  hideTooltip();
+  render();
+}
+languageSelect.addEventListener("change", updateLanguage);
+const currentTimer = setInterval(() => {
+  updateLanguage();
+  if (!panelClosed && !document.hidden && !tooltip.hidden && activeTooltip?.row.status === "working" &&
+      activeTooltip.row.turnTiming) showTooltip(activeTooltip);
+  void readCurrentSession();
+}, 1500);`);
   // Keep the original failure so a language switch can re-render it.
   source = replaceOne(source, 'let noticeError = "";', 'let noticeError: (() => string) | undefined;');
   source = replaceOne(source, 'noticeError = "";', 'noticeError = undefined;');

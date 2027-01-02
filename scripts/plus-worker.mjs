@@ -28,6 +28,7 @@ change('          tooltip: "Session Deck — Orca session counts; toggle the rig
   '          tooltip: "Session Deck Plus — Orca session counts; toggle the right sidebar",');
 
 // Orca uses advanced IPC serialization and validates panel responses with z.json().
+change('lastMessageAt: undefined, status: "offline"', 'lastMessageAt: undefined, turnTiming: undefined, status: "offline"');
 change('      await updateStatusBar();',
   '      // Omit optional unset fields on the JSON wire, including native hostApiOnly.\n' +
   '      snapshot = JSON.parse(JSON.stringify(snapshot));\n' +

@@ -14,6 +14,7 @@ From a Windows source checkout, you can also [query a local session snapshot](do
 - **Find sessions fast.** Search titles, sort by last message or creation time, and filter by status or time range.
 - **Set a rolling window.** Choose **Filters → Time range → Custom**, enter 1 to 525600 whole minutes and click **Apply** or press Enter. For example, 90 covers the last hour and a half, even across midnight.
 - **Needs attention.** Enable this under **Filters** to see sessions that need your input or permission, or whose current turn failed. Unread alone does not qualify. Time limits still apply to failures, and pins stay on top. The option defaults to off and remembers your choice.
+- **Check session timing.** Hover over a light to see the last activity in local time. Local chats also show elapsed time when Orca provides reliable timing for the latest turn.
 - **Jump to the right window.** On Orca 1.4.310+, local chat clicks can focus the main or a detached window without moving tabs. Plus only marks a chat as read after confirming the selection. Cross-window navigation for remote Bots and terminals is not included.
 - **See Bots on paired computers.** Search by computer name, or turn off **Paired Bot chats** under **Paired computers** to show only local sessions.
 

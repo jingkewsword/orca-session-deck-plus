@@ -313,7 +313,7 @@ const avatarPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
     assert.deepEqual(await counts(), { paths: 2, active: 0, nodes: 0 });
     assert.equal(await page.locator('#links path').first().evaluate(path => /^M [\d.]+ [\d.]+ C /.test(path.getAttribute('d'))), true);
     await page.locator('[data-id="unread"]').hover();
-    assert.equal(await page.locator('#tooltip').textContent(), '[feature/deck] unread\n✅ Done · 📩 Unread\nClick to activate this tab');
+    assert.match(await page.locator('#tooltip').textContent(), /^\[feature\/deck\] unread\n✅ Done · 📩 Unread\nLast activity \d{4}-\d\d-\d\d \d\d:\d\d:\d\d\nClick to activate this tab$/);
     assert.deepEqual(await counts(), { paths: 2, active: 1, nodes: 2 });
     await page.evaluate(() => {
       window.fixture.relations.push({ from: 'parent', to: 'unknown', kind: 'parent' });
@@ -334,11 +334,11 @@ const avatarPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
     assert.ok(await page.locator('#unread-only').evaluate(node => node.matches(':focus-visible')));
     await page.keyboard.press('Tab'); // Real keyboard focus enters parent Bot.
     assert.equal(await page.locator('[data-id="parent"]').evaluate(node => node.matches(':focus-visible')), true);
-    assert.equal(await page.locator('#tooltip').textContent(), '[Fixture Bot] 主聊天\n✅ Done\nClick to activate this tab');
+    assert.match(await page.locator('#tooltip').textContent(), /^\[Fixture Bot\] 主聊天\n✅ Done\nLast activity \d{4}-\d\d-\d\d \d\d:\d\d:\d\d\nClick to activate this tab$/);
     assert.deepEqual(await counts(), { paths: 3, active: 2, nodes: 3 });
     assert.equal(await page.locator('.sibling-node, #links .sibling-link').count(), 0);
     await page.keyboard.press('Tab'); // Owner fallback is visually/semantically distinct.
-    assert.equal(await page.locator('#tooltip').textContent(), '[Fixture Bot] Home\n✅ Done\nClick to activate this tab');
+    assert.match(await page.locator('#tooltip').textContent(), /^\[Fixture Bot\] Home\n✅ Done\nLast activity \d{4}-\d\d-\d\d \d\d:\d\d:\d\d\nClick to activate this tab$/);
     await page.locator('#show-connections').uncheck();
     assert.deepEqual(await counts(), { paths: 0, active: 0, nodes: 0 });
     await page.reload(); await page.locator('[data-id="unread"]').waitFor();
