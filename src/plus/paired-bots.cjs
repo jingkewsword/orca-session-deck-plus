@@ -143,7 +143,10 @@ function createPairedBots({ authorize: allowed, changed, focused, statusOf, curr
     busy = true;
     try {
       const list = await hosts();
+      // Even an empty list must clear the previous discovery failure in the panel.
+      const recovered = !!error;
       error = null;
+      if (recovered && !list.length) changed?.();
       for (const [id, entry] of entries) {
         if (!list.some(h => h.id === id && h.runtimeId === entry.runtimeId && h.pairingRevision === entry.pairingRevision)) {
           entries.delete(id);

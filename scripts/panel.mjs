@@ -22,8 +22,14 @@ function replaceOne(text, old, replacement) {
 }
 function render(name, source) {
   if (name === 'dots.html') {
+    source = replaceOne(source, '      <p id="notice" role="status">Loading sessions…</p>\n', '');
+    source = replaceOne(source, '    <div id="session-scroll">', `    <div id="session-scroll">
+      <p id="notice" role="status"></p>
+      <div id="refresh-recovery" hidden>
+        <span id="last-refresh"></span>
+        <button type="button" id="retry"></button>
+      </div>`);
     source = replaceOne(source, '<body>', '<body hidden>');
-    source = replaceOne(source, 'role="status">Loading sessions…</p>', 'role="status"></p>');
     source = replaceOne(source, 'Hide inactive worker workspaces', 'Hide inactive workers');
     source = replaceOne(source, '<option value="today">', '<option value="1080">18 hours</option><option value="today">');
     source = replaceOne(source, '<option value="4320">3 days</option>', '<option value="4320">3 days</option><option value="custom">Custom</option>');
@@ -72,6 +78,11 @@ function render(name, source) {
       '\n.language-row { display: flex; align-items: center; gap: 6px; padding-inline: 4px; min-width: 0; }\n' +
       '.language-row select { flex: 1 1 0; min-width: 0; }\n' +
       '#offline-alert { margin: 0 0 6px; color: var(--orca-muted-foreground, GrayText); }' +
+      '\n#refresh-recovery { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin: 4px 0 8px; }' +
+      '\n#inventory-facts dt:first-child { max-width: 14ch; }' +
+      '\n#last-refresh { color: var(--orca-muted-foreground, GrayText); font-size: 11px; }' +
+      '\n#retry { background: transparent; border: 1px solid var(--orca-border, GrayText); border-radius: 5px; padding: 2px 7px; }' +
+      '\n#retry:disabled { opacity: .6; cursor: progress; }' +
       '\n.session-name[data-origin] { text-align: left; line-height: 14px; }\n' +
       '.session-name[data-origin]::before { content: attr(data-origin); display: block; font-size: 10px; opacity: .8; overflow: hidden; text-overflow: ellipsis; }\n';
   }
@@ -127,12 +138,14 @@ const offlineAlert = element("offline-alert", "p");`);
   if (snapshot && !paired.checked && (snapshot.offlineDevices?.length || snapshot.sessions.some(row => row.hostId?.startsWith("runtime:")))) {
     snapshot = { ...snapshot, sessions: snapshot.sessions.filter(row => !row.hostId?.startsWith("runtime:")), offlineDevices: [] };
   }
-  const offline = offlineNotices.checked && !snapshot?.error ? snapshot?.offlineDevices : null;
-  offlineAlert.textContent = offline?.length ? offline.join(", ") + ": offline or unavailable. Retrying automatically." : "";
+  renderRefresh();
+  const noticeError = refreshes.error;
+  const showOffline = paired.checked && offlineNotices.checked && !noticeError;
+  const offline = showOffline ? snapshot?.offlineDevices : null;
+  offlineAlert.textContent = offline?.length ? offline.join(", ") + ": offline or unavailable. Retrying automatically."
+    : showOffline && snapshot?.warnings.includes("Paired computers unavailable.") ? t("Paired computers unavailable.") : "";
   offlineAlert.hidden = !offlineAlert.textContent;
   board.dataset.layout = layout.value;`);
-  source = replaceOne(source, '    const value = await orca.plugin.request("deck.get", { refresh: force });',
-    '    const value = await orca.plugin.request("deck.paired", { refresh: force, paired: paired.checked });');
   source = replaceOne(source, '  const saved = readControls(JSON.parse(localStorage.getItem(preferencesKey) || "null"));',
     `  const controls = JSON.parse(localStorage.getItem(preferencesKey) || "null");
   paired.checked = controls?.paired !== false;
@@ -141,7 +154,7 @@ const offlineAlert = element("offline-alert", "p");`);
   source = replaceOne(source, '    showNames: showNames.checked, showConnections: showConnections.checked,',
     '    paired: paired.checked, offlineNotices: offlineNotices.checked,\n    showNames: showNames.checked, showConnections: showConnections.checked,');
   source = replaceOne(source, 'refresh.addEventListener("click", () => {',
-    'paired.addEventListener("change", () => void readDeck(true));\nrefresh.addEventListener("click", () => {');
+    'paired.addEventListener("change", () => void readDeck(true));\nretry.addEventListener("click", () => void readDeck(true));\nrefresh.addEventListener("click", () => {');
   source = 'import { automaticAvatar, reconcileAvatars } from "./automatic-avatar";\n' + source;
   source = replaceOne(source, '  const ids = new Set(rows.map(row => row.id));',
     '  reconcileAvatars(rows.filter(row => botIds.has(row.id)));\n  const ids = new Set(rows.map(row => row.id));');
@@ -174,8 +187,9 @@ const offlineAlert = element("offline-alert", "p");`);
     '  feedback.dataset.failed = "false";\n  feedback.textContent = "Opening session…";\n  feedback.hidden = false;\n  try {');
   source = replaceOne(source, '    void readCurrentSession();\n    feedbackTimer =',
     '    if (feedback.dataset.failed === "true") void readDeck(true);\n    else void readCurrentSession();\n    feedbackTimer =');
-  source = replaceOne(source, '  const action = row.status === "offline"',
-    '  const action = pendingOpen?.id === row.id ? "Opening session…" : row.status === "offline"');
+  source = replaceOne(source, '  const action = row.status === "offline" ? "Session is offline"',
+    '  const noticeError = refreshes.error;\n' +
+    '  const action = pendingOpen?.id === row.id ? "Opening session…" : row.status === "offline" ? noticeError || "Session is offline"');
   source = replaceOne(source, 'async function readDeck(force: boolean) {',
     'function requestFailure(error: unknown, fallback: string): string {\n' +
     '  const code = (error as { code?: unknown } | null)?.code;\n' +
@@ -183,8 +197,6 @@ const offlineAlert = element("offline-alert", "p");`);
     '  if (code === "unavailable" || code === "unknown_method") return fallback + " The Orca worker is unavailable (" + code + ").";\n' +
     '  return fallback + (typeof code === "string" && /^[a-z_]{1,32}$/.test(code) ? " (" + code + ")" : "");\n' +
     '}\nasync function readDeck(force: boolean) {');
-  source = replaceOne(source, '  } catch {\n    if (revision === requestedAt) {\n      noticeError = "Session Deck worker unavailable.";',
-    '  } catch (error) {\n    if (revision === requestedAt) {\n      noticeError = requestFailure(error, "Could not load the session list.");');
   source = replaceOne(source, '  } catch {\n    if (pendingOpen !== request || panelClosed) return;\n    feedback.textContent = "Navigation was not confirmed.";',
     '  } catch (error) {\n    if (pendingOpen !== request || panelClosed) return;\n    feedback.textContent = requestFailure(error, "Navigation was not confirmed.");');
   source = replaceOne(source, '    ? "Click to focus this terminal" : row.tabId ? "Click to activate this tab" : "Tab activation unavailable";',
@@ -238,8 +250,8 @@ const offlineAlert = element("offline-alert", "p");`);
     "feedback.textContent = t(result.message);");
   source = replaceOne(source, "offline.join(\", \") + \": offline or unavailable. Retrying automatically.\"",
     "offline.join(\", \") + t(\": offline or unavailable. Retrying automatically.\")");
-  source = replaceOne(source, "noticeError || \"Loading sessions…\"",
-    "t(noticeError || \"Loading sessions…\")");
+  source = replaceOne(source, 'notice.textContent = noticeError || "Loading sessions…";',
+    'if (!noticeError) notice.textContent = t("Loading sessions…");');
   source = replaceOne(source, "${row.botNeedsYou ? (row.status === \"working\" ? \"Needs you · Working\" : \"Needs you\") : statusLabel[row.status]}${row.unread === true ? \" · Unread\" : row.unread === false ? \" · Read\" : \" · Unread unknown\"}",
     "${row.botNeedsYou ? t(\"Needs you\") + (row.status === \"working\" ? \" · \" + t(\"Working\") : \"\") : t(statusLabel[row.status])} · ${t(row.unread === true ? \"Unread\" : row.unread === false ? \"Read\" : \"Unread unknown\")}");
   source = replaceOne(source, "error || (rows.length === 0 ? \"No sessions match these filters.\" : \"\")",
@@ -250,10 +262,6 @@ const offlineAlert = element("offline-alert", "p");`);
     "t(`${info.filtered} filtered`)");
   source = replaceOne(source, "`${info.limited} over display limit`",
     "t(`${info.limited} over display limit`)");
-  source = replaceOne(source, "\"Refreshing…\"",
-    "t(\"Refreshing…\")");
-  source = replaceOne(source, "refreshed ? \"Refreshed\" : \"Refresh failed\"",
-    "t(refreshed ? \"Refreshed\" : \"Refresh failed\")");
   source = replaceOne(source, "textContent = label;",
     "textContent = t(label);");
   source = replaceOne(source, "textContent = value;",
@@ -268,7 +276,6 @@ const offlineAlert = element("offline-alert", "p");`);
     `function updateLanguage() {
   if (!sync()) return;
   feedback.hidden = true;
-  refreshStatus.textContent = refresh.dataset.state === "busy" ? t("Refreshing…") : "";
   hideTooltip();
   render();
 }
@@ -279,11 +286,48 @@ const currentTimer = setInterval(() => {
       activeTooltip.row.turnTiming) showTooltip(activeTooltip);
   void readCurrentSession();
 }, 1500);`);
-  // Keep the original failure so a language switch can re-render it.
-  source = replaceOne(source, 'let noticeError = "";', 'let noticeError: (() => string) | undefined;');
-  source = replaceOne(source, 'noticeError = "";', 'noticeError = undefined;');
-  source = replaceOne(source, 'noticeError = requestFailure', 'noticeError = () => requestFailure');
-  source = source.replaceAll('noticeError ||', 'noticeError?.() ||');
+  source = 'import { deckRefresh, lastRefresh } from "./refresh";\n' + source;
+  source = replaceOne(source, 'let noticeError = "";', `const recovery = element("refresh-recovery", "div");
+const retry = element("retry", "button");
+const lastSuccess = element("last-refresh", "span");`);
+  source = replaceOne(source, 'let refreshTimer: ReturnType<typeof setTimeout> | undefined;\n', '');
+  source = replaceOne(source, '  clearTimeout(refreshTimer);\n}, { once: true });', '  refreshes.dispose();\n}, { once: true });');
+  source = replaceOne(source, '  inventoryFacts.replaceChildren(', `  info.facts.unshift(["Last successful local refresh", lastRefresh(snapshot.checkedAt, document.documentElement.lang, t)]);
+  inventoryFacts.replaceChildren(`);
+  source = replaceOne(source, 'let revision = 0;\nfunction apply(value: Snapshot) {\n  revision++;', 'function apply(value: Snapshot) {');
+  source = replaceOne(source, '  noticeError = "";\n', '');
+  source = replaceOne(source, 'orca.plugin.on("deck.changed", apply)', 'orca.plugin.on("deck.changed", refreshes.receive)');
+  const start = source.indexOf('async function readDeck(force: boolean) {');
+  const end = source.indexOf('filters.addEventListener("submit"');
+  if (start < 0 || end <= start) throw Error('Classic refresh source drift.');
+  source = source.slice(0, start) + `const refreshes = deckRefresh(
+  (refresh, paired) => orca.plugin.request("deck.paired", { refresh, paired }),
+  apply, () => refreshes.error && !refreshes.busy ? render() : renderRefresh(),
+);
+function readDeck(force: boolean) {
+  return refreshes.read(force, paired.checked);
+}
+function renderRefresh() {
+  const { busy, error, status } = refreshes;
+  refresh.disabled = retry.disabled = busy;
+  refresh.dataset.state = busy ? "busy" : error ? "failed" : "done";
+  refreshStatus.textContent = t(status);
+  recovery.hidden = !error;
+  if (error) {
+    offlineAlert.hidden = true;
+    notice.hidden = false;
+    notice.dataset.error = "true";
+    notice.textContent = t(error);
+    retry.textContent = t("Retry");
+    lastSuccess.textContent = t("Last successful local refresh") + " · " + lastRefresh(snapshot?.checkedAt, document.documentElement.lang, t);
+  } else if (notice.dataset.error === "true") {
+    notice.hidden = true;
+    notice.dataset.error = "false";
+    notice.textContent = "";
+  }
+}
+
+` + source.slice(end);
   return source;
 }
 if (mode === '--check') {

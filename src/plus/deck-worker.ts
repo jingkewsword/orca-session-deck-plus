@@ -4,6 +4,7 @@ import type { OrcaWorkerApi } from "orca/worker";
 import type { Navigation, Session, Snapshot } from "../protocol";
 import { counts, statusOf } from "../model";
 import { deckErrorCode } from "../deck-adapter";
+import { inventoryFailure } from "./refresh-error";
 import type { PlusDeckAdapter } from "./adapter";
 
 export function createDeckWorker(createAdapter: (orca: OrcaWorkerApi) => PlusDeckAdapter) {
@@ -89,10 +90,12 @@ export function createDeckWorker(createAdapter: (orca: OrcaWorkerApi) => PlusDec
         /* A headless host may have no status bar. */
       }
     }
-    async function publish() {
+    // Failures keep checkedAt. Order pushes and replies independently of that success time.
+    let publication = Date.now();
+    async function publish(inventoryChanged = false) {
       if (disposed) return snapshot;
       // Omit optional unset fields on the JSON wire, including native hostApiOnly.
-      snapshot = JSON.parse(JSON.stringify(snapshot));
+      snapshot = JSON.parse(JSON.stringify({ ...snapshot, publication: ++publication, inventoryChanged }));
       await updateStatusBar();
       if (!disposed) orca.panels.post("deck.changed", snapshot);
       return snapshot;
@@ -122,12 +125,10 @@ export function createDeckWorker(createAdapter: (orca: OrcaWorkerApi) => PlusDec
           sessions: snapshot.sessions.map((row) => ({ ...row, needsReview: false, reviewTurn: undefined, createdAt: undefined, lastMessageAt: undefined, turnTiming: undefined, status: "offline" })),
           ...(deckErrorCode(error) === "capability_denied" ? { sessions: [], relations: [], focusedWorkspaceId: null, coverage: undefined, offlineDevices: [] } : {}),
           warnings: [],
-          error: deckErrorCode(error) === "capability_denied"
-            ? "Session Deck Plus needs Orca permission to read workspaces and agent sessions."
-            : `Full local Orca session data unavailable (${deckErrorCode(error)}). Reopen this panel or refresh to retry.`,
+          error: inventoryFailure(error),
         };
       }
-      return publish();
+      return publish(true);
     }
     let opening: { id: string; controller: AbortController; remote: boolean } | null = null;
     const isPairedRow = (row: Session | undefined) => row?.hostId?.startsWith("runtime:") === true;

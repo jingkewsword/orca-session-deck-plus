@@ -45,7 +45,7 @@ test('missing, conflicting or future evidence cannot seed a timer', () => {
   }
 });
 
-test('the generated panel timer updates only the visible working tooltip', () => {
+test('the generated panel timer updates only the visible working tooltip', async t => {
   const {stripTypeScriptTypes} = require('node:module');
   const path = require('node:path');
   const entry = require('../orca-plugin.json').contributes.panels[0].entry;
@@ -54,9 +54,12 @@ test('the generated panel timer updates only the visible working tooltip', () =>
   const light = {row:{...row, title:'Example', workspace:'Project', navigation:'bot'},
     button:{getBoundingClientRect:() => ({left:0, bottom:20})}};
   let tick, clock = now;
+  const {deckRefresh} = require('../src/plus/classic/refresh.ts');
+  const refreshes = deckRefresh(async () => { throw {code:'timeout'}; }, () => {}, () => {});
+  t.after(refreshes.dispose);
   const context = {tooltip, light, activeTooltip:null, activeNode:undefined, menu:{visible:() => false},
     document:{hidden:false}, panelClosed:false, showTooltipSetting:{checked:true}, pendingOpen:null,
-    snapshot:{checkedAt:now}, noticeError:null, t:en, innerWidth:300, innerHeight:600,
+    snapshot:{checkedAt:now}, refreshes, t:en, innerWidth:300, innerHeight:600,
     tooltipState:require('../src/plus/classic/tooltip-state.ts').tooltipState,
     sessionTiming:(r,t,at) => sessionTiming(r,t,at,clock),
     drawLinks(){}, updateLanguage(){}, readCurrentSession(){}, setInterval(fn){ tick = fn; }};
@@ -65,6 +68,13 @@ test('the generated panel timer updates only the visible working tooltip', () =>
   require('node:vm').runInNewContext(stripTypeScriptTypes(show + timer + 'showTooltip(light);'), context);
   assert.equal(tooltip.textContent, '[Project] Example\n⏳ Working\nElapsed 00:01:05\nLast activity 2026-06-03 23:59:55\nClick to request Bot chat focus');
   clock += 1500;
+  tick();
+  assert.match(tooltip.textContent, /Elapsed 00:01:06/);
+  await refreshes.read(true, false);
+  refreshes.receive({checkedAt:now, publication:1, inventoryChanged:false, error:null});
+  tick();
+  assert.doesNotMatch(tooltip.textContent, /Elapsed|Last activity/);
+  refreshes.receive({checkedAt:clock, publication:2, inventoryChanged:true, error:null});
   tick();
   assert.match(tooltip.textContent, /Elapsed 00:01:06/);
   tooltip.hidden = true;

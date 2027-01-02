@@ -1,5 +1,6 @@
 import { organization } from "./organization";
 import { sessionMenu } from "./session-menu";
+import { deckRefresh, lastRefresh } from "./refresh";
 import { panelLanguage } from "./language";
 import { sessionTiming } from "./session-timing";
 import { needsAttention } from "./attention";
@@ -118,9 +119,10 @@ function drawLinks() {
 let snapshot: Snapshot | null = null;
 let activeTooltip: Light | null = null;
 let pendingOpen: { id: string; controller: AbortController } | null = null;
-let noticeError: (() => string) | undefined;
+const recovery = element("refresh-recovery", "div");
+const retry = element("retry", "button");
+const lastSuccess = element("last-refresh", "span");
 let feedbackTimer: ReturnType<typeof setTimeout> | undefined;
-let refreshTimer: ReturnType<typeof setTimeout> | undefined;
 
 const statusLabel: Record<Session["status"], string> = {
   working: "Working", waiting: "Needs you", done: "Done", error: "Failed",
@@ -134,7 +136,8 @@ function showTooltip(light: Light) {
   if (!showTooltipSetting.checked) { tooltip.hidden = true; return; }
   const { row, button } = light;
   const context = row.botHome && row.botName ? row.botName : row.branch?.replace(/^(refs\/heads\/|refs\/remotes\/)/, "") || row.workspace;
-  const action = pendingOpen?.id === row.id ? "Opening session…" : row.status === "offline" ? "Session is offline" : row.terminalId
+  const noticeError = refreshes.error;
+  const action = pendingOpen?.id === row.id ? "Opening session…" : row.status === "offline" ? noticeError || "Session is offline" : row.terminalId
     ? "Click to focus this terminal" : "terminalPane" in row && row.terminalPane === true ? "Exact terminal focus unavailable"
       : row.navigation === "bot" ? "Click to request Bot chat focus"
         : "canReopenChat" in row && row.canReopenChat === true ? "Click to reopen this chat"
@@ -252,14 +255,18 @@ function render() {
   if (snapshot && !paired.checked && (snapshot.offlineDevices?.length || snapshot.sessions.some(row => row.hostId?.startsWith("runtime:")))) {
     snapshot = { ...snapshot, sessions: snapshot.sessions.filter(row => !row.hostId?.startsWith("runtime:")), offlineDevices: [] };
   }
-  const offline = offlineNotices.checked && !snapshot?.error ? snapshot?.offlineDevices : null;
-  offlineAlert.textContent = offline?.length ? offline.join(", ") + t(": offline or unavailable. Retrying automatically.") : "";
+  renderRefresh();
+  const noticeError = refreshes.error;
+  const showOffline = paired.checked && offlineNotices.checked && !noticeError;
+  const offline = showOffline ? snapshot?.offlineDevices : null;
+  offlineAlert.textContent = offline?.length ? offline.join(", ") + t(": offline or unavailable. Retrying automatically.")
+    : showOffline && snapshot?.warnings.includes("Paired computers unavailable.") ? t("Paired computers unavailable.") : "";
   offlineAlert.hidden = !offlineAlert.textContent;
   board.dataset.layout = layout.value;
   deck.classList.toggle("hide-names", !showNames.checked);
   botDeck.classList.toggle("hide-names", !showNames.checked);
   if (!snapshot) {
-    notice.textContent = t(noticeError?.() || "Loading sessions…");
+    if (!noticeError) notice.textContent = t("Loading sessions…");
     return;
   }
   const now = Date.now();
@@ -365,7 +372,7 @@ function render() {
     .filter(link => ids.has(link.from) && ids.has(link.to));
   drawLinks();
   if (activeTooltip) showTooltip(activeTooltip);
-  const error = noticeError?.() || snapshot.error;
+  const error = noticeError || snapshot.error;
   notice.textContent = t(error || (rows.length === 0 ? "No sessions match these filters." : ""));
   notice.dataset.error = String(!!error);
   notice.hidden = !notice.textContent;
@@ -374,6 +381,7 @@ function render() {
   inventoryCount.textContent = t(`${rows.length} / ${info.total} sessions`);
   inventoryFiltered.textContent = [info.filtered ? t(`${info.filtered} filtered`) : "", info.limited ? t(`${info.limited} over display limit`) : ""].filter(Boolean).join(" · ");
   inventoryFiltered.hidden = !inventoryFiltered.textContent;
+  info.facts.unshift(["Last successful local refresh", lastRefresh(snapshot.checkedAt, document.documentElement.lang, t)]);
   inventoryFacts.replaceChildren(...info.facts.flatMap(([label, value]) => {
     const term = document.createElement("dt"); term.textContent = t(label);
     const description = document.createElement("dd"); description.textContent = t(value);
@@ -385,12 +393,9 @@ function render() {
   inventoryNotes.hidden = !info.notes.length;
 }
 
-let revision = 0;
 function apply(value: Snapshot) {
-  revision++;
   snapshot = value;
   if (!value.error) prefs.reconcile(value.sessions.filter(row => paired.checked || !row.hostId?.startsWith("runtime:")));
-  noticeError = undefined;
   render();
   void readCurrentSession();
 }
@@ -401,31 +406,30 @@ function requestFailure(error: unknown, fallback: string): string {
   if (code === "unavailable" || code === "unknown_method") return fallback + t(" The Orca worker is unavailable") + " (" + code + ").";
   return fallback + (typeof code === "string" && /^[a-z_]{1,32}$/.test(code) ? " (" + code + ")" : "");
 }
-async function readDeck(force: boolean) {
-  const requestedAt = revision;
-  refresh.disabled = true;
-  if (force) {
-    clearTimeout(refreshTimer);
-    refresh.dataset.state = "busy";
-    refreshStatus.textContent = t("Refreshing…");
-  }
-  let refreshed = false;
-  try {
-    const value = await orca.plugin.request("deck.paired", { refresh: force, paired: paired.checked });
-    if (revision === requestedAt) apply(value);
-    refreshed = !value.error;
-  } catch (error) {
-    if (revision === requestedAt) {
-      noticeError = () => requestFailure(error, "Could not load the session list.");
-      render();
-    }
-  } finally {
-    refresh.disabled = false;
-    if (force) {
-      refresh.dataset.state = refreshed ? "done" : "failed";
-      refreshStatus.textContent = t(refreshed ? "Refreshed" : "Refresh failed");
-      if (refreshed) refreshTimer = setTimeout(() => { refreshStatus.textContent = ""; }, 4000);
-    }
+const refreshes = deckRefresh(
+  (refresh, paired) => orca.plugin.request("deck.paired", { refresh, paired }),
+  apply, () => refreshes.error && !refreshes.busy ? render() : renderRefresh(),
+);
+function readDeck(force: boolean) {
+  return refreshes.read(force, paired.checked);
+}
+function renderRefresh() {
+  const { busy, error, status } = refreshes;
+  refresh.disabled = retry.disabled = busy;
+  refresh.dataset.state = busy ? "busy" : error ? "failed" : "done";
+  refreshStatus.textContent = t(status);
+  recovery.hidden = !error;
+  if (error) {
+    offlineAlert.hidden = true;
+    notice.hidden = false;
+    notice.dataset.error = "true";
+    notice.textContent = t(error);
+    retry.textContent = t("Retry");
+    lastSuccess.textContent = t("Last successful local refresh") + " · " + lastRefresh(snapshot?.checkedAt, document.documentElement.lang, t);
+  } else if (notice.dataset.error === "true") {
+    notice.hidden = true;
+    notice.dataset.error = "false";
+    notice.textContent = "";
   }
 }
 
@@ -465,6 +469,7 @@ function saveControls() {
   render();
 }
 paired.addEventListener("change", () => void readDeck(true));
+retry.addEventListener("click", () => void readDeck(true));
 refresh.addEventListener("click", () => {
   hideTooltip();
   void readBotLayout().then(value => { botLayout = value; render(); });
@@ -484,13 +489,12 @@ window.addEventListener("keydown", event => {
     settingsToggle.focus();
   }
 });
-const subscription = orca.plugin.on("deck.changed", apply);
+const subscription = orca.plugin.on("deck.changed", refreshes.receive);
 // Workspace events do not cover switches between tabs in the same workspace.
 // Read only selection metadata while this panel is visible, not the full inventory.
 function updateLanguage() {
   if (!sync()) return;
   feedback.hidden = true;
-  refreshStatus.textContent = refresh.dataset.state === "busy" ? t("Refreshing…") : "";
   hideTooltip();
   render();
 }
@@ -519,7 +523,7 @@ window.addEventListener("pagehide", () => {
   subscription.dispose();
   resize.disconnect();
   clearTimeout(feedbackTimer);
-  clearTimeout(refreshTimer);
+  refreshes.dispose();
 }, { once: true });
 void readDeck(false);
 void readBotLayout().then((value) => { botLayout = value; render(); });

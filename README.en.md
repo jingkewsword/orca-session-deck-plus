@@ -17,6 +17,7 @@ From a Windows source checkout, you can also [query a local session snapshot](do
 - **Check session timing.** Hover over a light to see the last activity in local time. Local chats also show elapsed time when Orca provides reliable timing for the latest turn.
 - **Jump to the right window.** On Orca 1.4.310+, local chat clicks can focus the main or a detached window without moving tabs. Plus only marks a chat as read after confirming the selection. Cross-window navigation for remote Bots and terminals is not included.
 - **See Bots on paired computers.** Search by computer name, or turn off **Paired Bot chats** under **Paired computers** to show only local sessions.
+- **Retry a failed refresh.** Check the message and the last successful local refresh time above the list, then select **Retry**. The time is also available under **Details**.
 
 ## Install
 

@@ -99,6 +99,31 @@ test('paired attention uses the current agent, never the Bot workspace or an old
   }
 });
 
+test('an empty paired list clears a discovery failure and requests a new snapshot', async t => {
+  let now = 1, changes = 0, available = false;
+  t.mock.method(Date, 'now', () => now);
+  const paired = createPairedBots({
+    api: { async list() { if (!available) throw Error(); return []; } },
+    authorize: async () => true, changed: () => changes++,
+  });
+  t.after(() => paired.dispose());
+  const warnings = () => {
+    const data = { warnings: [] };
+    paired.merge(data);
+    return data.warnings;
+  };
+  assert.deepEqual(warnings(), []);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(warnings(), ['Paired computers unavailable.']);
+  assert.equal(changes, 1);
+  available = true;
+  now += 13000;
+  warnings();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(changes, 2);
+  assert.deepEqual(warnings(), []);
+});
+
 test('same IDs on two hosts stay distinct, reveal and verify the requested tab only', async () => {
   const f = await fixture();
   const [a, b] = f.rows;

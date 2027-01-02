@@ -7,4 +7,9 @@ export type Session = BaseSession & {
   remoteLabel?: string;
   turnTiming?: { startedAt: number; completedAt?: number };
 };
-export type Snapshot = Omit<BaseSnapshot, "sessions"> & { sessions: Session[]; offlineDevices?: string[] };
+export type Snapshot = Omit<BaseSnapshot, "sessions"> & {
+  sessions: Session[];
+  offlineDevices?: string[];
+  publication?: number;
+  inventoryChanged?: boolean;
+};
