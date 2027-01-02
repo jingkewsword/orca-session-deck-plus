@@ -69,7 +69,7 @@ header:has(#refresh[data-state="failed"]) #refresh-status { color: var(--orca-de
   gap: 4px;
   padding-bottom: 4px;
 }
-.settings-group label:has(#hide-sleeping-workers) { grid-column: 1 / -1; }
+.settings-group label:has(#needs-attention, #hide-sleeping-workers) { grid-column: 1 / -1; }
 .settings-group label:has(#layout, #sort, #state, #completed) { flex-direction: row; align-items: center; gap: 6px; white-space: nowrap; }
 .settings-group :is(#layout, #sort, #state, #completed) { flex: 1 1 0; width: 0; min-width: 0; }
 .settings-group:has(#state) { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); }
@@ -129,7 +129,7 @@ header:has(#refresh[data-state="failed"]) #refresh-status { color: var(--orca-de
 }
 #filters select, #filters input { max-width: 100%; }
 #filters input[type="search"] { box-sizing: border-box; width: 100%; min-width: 0; }
-#filters input[type="search"], #filters select { min-height: 24px; padding: 2px 6px; border: 1px solid var(--orca-input, GrayText); border-radius: 4px; color: inherit; background: var(--orca-background, Canvas); font: inherit; }
+#custom-minutes, #filters input[type="search"], #filters select { min-height: 24px; padding: 2px 6px; border: 1px solid var(--orca-input, GrayText); border-radius: 4px; color: inherit; background: var(--orca-background, Canvas); font: inherit; }
 #board { position: relative; }
 #session-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 8px 0 4px; }
 #links { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -225,6 +225,12 @@ header:has(#refresh[data-state="failed"]) #refresh-status { color: var(--orca-de
 }
 
 #search-slot { flex: 1 1 100%; min-width: 0; }
+
+#range-editor { grid-column: 1 / -1; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+#range-editor label { flex: 1 1 auto; }
+#custom-minutes { width: 8ch; min-width: 6ch; flex: 1; }
+#custom-minutes[aria-invalid="true"] { border-color: var(--orca-destructive, #c33); }
+#apply-range:disabled { cursor: default; opacity: .55; }
 
 .language-row { display: flex; align-items: center; gap: 6px; padding-inline: 4px; min-width: 0; }
 .language-row select { flex: 1 1 0; min-width: 0; }

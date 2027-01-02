@@ -22,7 +22,7 @@ test('native, cached and offline snapshots cross Orca’s JSON-only panel bounda
   const handlers = new Map(), pushes = [];
   let failed = false;
   const snapshotRow = {id:'synthetic', status:'idle', createdAt:undefined, unread:false,
-    lastMessageAt:123};
+    lastMessageAt:123, turnTiming:{startedAt:100, completedAt:120}};
   const worker = createDeckWorker(() => ({
     hostApiOnly:undefined,
     async inventory() {
@@ -47,6 +47,7 @@ test('native, cached and offline snapshots cross Orca’s JSON-only panel bounda
   assert.equal(first.sessions[0].unread, false);
   assert.equal(first.focusedWorkspaceId, null);
   assert.equal(first.sessions[0].lastMessageAt, 123);
+  assert.deepEqual(first.sessions[0].turnTiming, {startedAt:100, completedAt:120});
   failed = true;
   const offline = await get(true);
   jsonOnly(offline);
@@ -54,6 +55,7 @@ test('native, cached and offline snapshots cross Orca’s JSON-only panel bounda
   assert.equal(offline.checkedAt, first.checkedAt);
   assert.equal(offline.sessions[0].status,'offline');
   assert.equal(offline.sessions[0].lastMessageAt,undefined);
+  assert.equal(offline.sessions[0].turnTiming,undefined);
   assert.equal(pushes.length,2);
   pushes.forEach(jsonOnly);
 });

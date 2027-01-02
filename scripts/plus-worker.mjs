@@ -28,6 +28,7 @@ change('          tooltip: "Session Deck — Orca session counts; toggle the rig
   '          tooltip: "Session Deck Plus — Orca session counts; toggle the right sidebar",');
 
 // Orca uses advanced IPC serialization and validates panel responses with z.json().
+change('lastMessageAt: undefined, status: "offline"', 'lastMessageAt: undefined, turnTiming: undefined, status: "offline"');
 change('    async function publish() {',
   '    // Failures keep checkedAt. Order pushes and replies independently of that success time.\n' +
   '    let publication = Date.now();\n    async function publish(inventoryChanged = false) {');

@@ -41,6 +41,54 @@ test('native dates use only verified local chat rows and visible messages since 
   assert.deepEqual(rest,excluded);
 });
 
+test('only the latest visible root turn after clear supplies paired timestamps', t => {
+  const { DatabaseSync } = require('node:sqlite');
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  db.exec(`
+    CREATE TABLE agent_session_records(session_id,record_json);
+    CREATE TABLE journal_chat_state(session_id,workspace_id,epoch);
+    CREATE TABLE journal_items(session_id,epoch,sequence,sequence_index,ordinal,hidden,root,
+      subagent_row,kind,message_role,context_clear,turn_marker,payload_json);
+    INSERT INTO agent_session_records VALUES ('one','{"createdAt":10,"location":{"workspaceId":"w","executionHostId":"local"}}');
+    INSERT INTO journal_chat_state VALUES ('one','w',2);
+  `);
+  const insert = db.prepare("INSERT INTO journal_items VALUES ('one',2,?,?,?,?,1,0,?,NULL,?,?,?)");
+  function turn(sequence, body, index = 0) {
+    insert.run(sequence, index, sequence, 0, 'turn', 0, 1, JSON.stringify({body:{kind:'turn', ...body, prompt:'excluded'}}));
+  }
+  const read = load(() => ({DatabaseSync: function() {
+    return {prepare: sql => db.prepare(sql), close() {}};
+  }}));
+  const row = {hostId:'local', workspaceId:'w', sessionId:'one', tabId:'t'};
+  function check(timing) {
+    const [dated] = read('/fixture',[row]);
+    assert.deepEqual(JSON.parse(JSON.stringify(dated)),{...row, createdAt:10, ...(timing && {turnTiming:timing})});
+  }
+  turn(1, {state:'completed', startedAt:20, completedAt:40});
+  check({startedAt:20, completedAt:40});
+  turn(2, {state:'running', startedAt:50});
+  turn(3, {state:'completed', startedAt:60, completedAt:70});
+  db.exec('UPDATE journal_items SET hidden=1 WHERE sequence=3');
+  turn(4, {state:'running', startedAt:80});
+  db.exec('UPDATE journal_items SET subagent_row=1 WHERE sequence=4');
+  turn(5, {state:'running', startedAt:90});
+  db.exec('UPDATE journal_items SET epoch=1 WHERE sequence=5');
+  check({startedAt:50});
+  insert.run(6, 1, 6, 0, 'clear', 1, 0, '{}');
+  turn(6, {state:'running', startedAt:100}, 0);
+  check();
+  turn(6, {state:'running', startedAt:110}, 2);
+  check({startedAt:110});
+  let sequence = 7;
+  for (const body of [{state:'completed', completedAt:140}, {state:'completed', startedAt:120},
+    {state:'completed', startedAt:150, completedAt:130}, {state:'running', startedAt:120, completedAt:130},
+    {state:'running', startedAt:true}, {state:'running', startedAt:'120'}, {state:'running', requestedAt:180}]) {
+    turn(sequence++, body);
+    check();
+  }
+});
+
 test('unavailable node:sqlite leaves original rows intact without another database provider', () => {
   const calls = [];
   const read = load(id => { calls.push(id); throw Error('unavailable'); });

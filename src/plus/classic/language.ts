@@ -35,12 +35,15 @@ const chinese = new Map(Object.entries({
   "Sessions without a timestamp appear last in time-based sorts.": "按时间排序时，无时间戳的会话排在最后。",
   "Default": "默认",
   "Last message": "最后消息",
+  "Last activity": "最后活动",
+  "Elapsed": "本轮耗时",
   "Creation time": "创建时间",
   "Name A–Z": "名称 A–Z",
   "Show names": "显示名称",
   "Show connections": "显示连线",
   "Show tooltip": "显示悬浮提示",
   "Filters": "筛选",
+  "Needs attention": "需要关注",
   "State": "状态",
   "All": "全部",
   "Working": "工作中",
@@ -61,6 +64,9 @@ const chinese = new Map(Object.entries({
   "18 hours": "18 小时",
   "Today": "今天",
   "3 days": "3 天",
+  "Custom": "自定义",
+  "Whole minutes (1–525600)": "分钟（1–525600 的整数）",
+  "Apply": "应用",
   "Uses Time range; All or Hidden disables time-based hiding": "按时间范围隐藏，选择「全部」或「隐藏」时停用此规则",
   "Hide inactive bots": "隐藏不活跃的 Bot",
   "Hide paused bots": "隐藏已暂停的 Bot",
@@ -195,7 +201,7 @@ export function panelLanguage(select: HTMLSelectElement, locale: () => string | 
       const value = el.getAttribute(attr);
       if (value) bindings.push(() => el.setAttribute(attr, t(value)));
     }
-    if (!el.matches("label, legend, option, h2, summary span")) continue;
+    if (!el.matches("label, legend, option, h2, summary span, #apply-range")) continue;
     for (const node of el.childNodes) {
       const value = node.nodeValue;
       if (node.nodeType === Node.TEXT_NODE && value?.trim())

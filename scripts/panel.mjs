@@ -32,6 +32,14 @@ function render(name, source) {
     source = replaceOne(source, '<body>', '<body hidden>');
     source = replaceOne(source, 'Hide inactive worker workspaces', 'Hide inactive workers');
     source = replaceOne(source, '<option value="today">', '<option value="1080">18 hours</option><option value="today">');
+    source = replaceOne(source, '<option value="4320">3 days</option>', '<option value="4320">3 days</option><option value="custom">Custom</option>');
+    source = replaceOne(source, '          <label><input id="hide-inactive-bots"',
+      '          <div id="range-editor" hidden>\n' +
+      '            <label>Whole minutes (1–525600) <input id="custom-minutes" type="text" inputmode="numeric" autocomplete="off"></label>\n' +
+      '            <button type="button" id="apply-range">Apply</button>\n' +
+      '          </div>\n' +
+      '          <label><input id="needs-attention" type="checkbox"> Needs attention</label>\n' +
+      '          <label><input id="hide-inactive-bots"');
     const display = '        <fieldset class="settings-group">\n          <legend>Display</legend>';
     source = replaceOne(source, display,
       '        <label class="language-row">Language <select id="language"><option value="auto">Follow Orca</option><option value="en">English</option><option value="zh">简体中文</option></select></label>\n' + display);
@@ -49,6 +57,14 @@ function render(name, source) {
       'Per session: last message, then status or creation time. No time? Choose All. Working, Waiting and Needs You bypass time limits.');
   }
   if (name === 'dots.css') {
+    source = replaceOne(source, '#filters input[type="search"], #filters select', '#custom-minutes, #filters input[type="search"], #filters select');
+    source += '\n#range-editor { grid-column: 1 / -1; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }\n' +
+      '#range-editor label { flex: 1 1 auto; }\n' +
+      '#custom-minutes { width: 8ch; min-width: 6ch; flex: 1; }\n' +
+      '#custom-minutes[aria-invalid="true"] { border-color: var(--orca-destructive, #c33); }\n' +
+      '#apply-range:disabled { cursor: default; opacity: .55; }\n';
+    source = replaceOne(source, '.settings-group label:has(#hide-sleeping-workers)',
+      '.settings-group label:has(#needs-attention, #hide-sleeping-workers)');
     source = replaceOne(source, '#settings-options {\n  --check-fill:', '#filters {\n  --check-fill:');
     source = replaceOne(source, '  display: grid;\n  gap: 10px;', '}\n#settings-options {\n  display: grid;\n  gap: 10px;');
     source = source.replaceAll('.settings-group input', '#filters label input')
@@ -100,6 +116,18 @@ function render(name, source) {
   }
   if (name === 'inventory-view.ts') return replaceOne(source, 'Local open / observed sessions; excludes saved Bot history.', 'Local sessions and paired Bot chats. Saved history excluded.');
   if (name !== 'dots.ts') return source;
+  source = 'import { rangeControl } from "./range-control";\n' + source;
+  source = replaceOne(source, 'const completed = element("completed", "select");',
+    'const completed = rangeControl(element("completed", "select"), element("range-editor", "div"),\n' +
+    '  element("custom-minutes", "input"), element("apply-range", "button"), saveControls);');
+  source = replaceOne(source, '  settingsOptions.hidden = !open;', '  if (!open) completed.reset();\n  settingsOptions.hidden = !open;');
+  source = replaceOne(source, 'completed.value = saved.completed;', 'completed.restore(saved);');
+  source = replaceOne(source, 'completed: completed.value,', '...completed.preferences,');
+  source = replaceOne(source, 'filters.addEventListener("input", () => {',
+    'filters.addEventListener("input", event => {\n  if (completed.shouldSave(event.target)) saveControls();\n});\nfunction saveControls() {');
+  source = replaceOne(source, '  render();\n});\nrefresh.addEventListener', '  render();\n}\nrefresh.addEventListener');
+  source = replaceOne(source, '  const filtering =', '  const now = Date.now();\n  const filtering =');
+  source = replaceOne(source, 'completed.value, Date.now(), currentSessionId', 'completed.value, now, currentSessionId');
   source = replaceOne(source, 'const filters = element("filters", "form");',
     `const filters = element("filters", "form");
 const paired = element("paired", "input");
@@ -131,7 +159,7 @@ const offlineAlert = element("offline-alert", "p");`);
   source = replaceOne(source, '  const ids = new Set(rows.map(row => row.id));',
     '  reconcileAvatars(rows.filter(row => botIds.has(row.id)));\n  const ids = new Set(rows.map(row => row.id));');
   source = replaceOne(source, '  const regular = visibleSessions(group.sessions, state.value, completed.value, Date.now());\n  const visibleBots = visibleSessions(group.bots, state.value, "all", Date.now());',
-    '  const now = Date.now();\n  const regular = visibleSessions(group.sessions, state.value, completed.value, now);\n  const visibleBots = visibleSessions(group.bots, state.value, completed.value, now);');
+    '  const regular = visibleSessions(group.sessions, state.value, completed.value, now);\n  const visibleBots = visibleSessions(group.bots, state.value, completed.value, now);');
   source = replaceOne(source, 'document.addEventListener("visibilitychange", readCurrentSession);',
     'function updateWindow() {\n' +
     '  if (!document.hidden && !panelClosed && !["all", "hide"].includes(completed.value)) render();\n' +
@@ -199,11 +227,23 @@ const offlineAlert = element("offline-alert", "p");`);
     '  unreadOnly.checked = controls?.unreadOnly === true;\n  const saved = readControls(controls);');
   source = replaceOne(source, '    hideInactiveBots: hideInactiveBots.checked,',
     '    unreadOnly: unreadOnly.checked, hideInactiveBots: hideInactiveBots.checked,');
-  source = 'import { panelLanguage } from "./language";\n' + source;
+  source = 'import { needsAttention } from "./attention";\n' + source;
+  source = replaceOne(source, 'const unreadOnly =',
+    'const attentionOnly = element("needs-attention", "input");\nconst unreadOnly =');
+  source = replaceOne(source, '    .filter(row => !unreadOnly.checked',
+    '    .filter(row => !attentionOnly.checked || (!noticeError && !snapshot?.error && needsAttention(row)))\n' +
+    '    .filter(row => !unreadOnly.checked');
+  source = replaceOne(source, '  unreadOnly.checked =',
+    '  attentionOnly.checked = controls?.needsAttention === true;\n  unreadOnly.checked =');
+  source = replaceOne(source, '    unreadOnly: unreadOnly.checked,',
+    '    needsAttention: attentionOnly.checked,\n    unreadOnly: unreadOnly.checked,');
+  source = 'import { panelLanguage } from "./language";\nimport { sessionTiming } from "./session-timing";\n' + source;
   source = replaceOne(source, "const deck = element",
     "const languageSelect = element(\"language\", \"select\");\nconst { t, sync } = panelLanguage(languageSelect, () => (orca as { locale?: string }).locale);\nconst deck = element");
+  source = replaceOne(source, "  tooltip.textContent =",
+    '  const timing = !snapshot || snapshot.error || noticeError ? "" : sessionTiming(row, t, snapshot.checkedAt);\n  tooltip.textContent =');
   source = replaceOne(source, "${tooltipState(row)}\\n${action}",
-    "${tooltipState(row, t)}\\n${t(action)}");
+    "${tooltipState(row, t)}\\n${timing}${t(action)}");
   source = replaceOne(source, "feedback.textContent = \"Opening session…\";",
     "feedback.textContent = t(\"Opening session…\");");
   source = replaceOne(source, "feedback.textContent = result.message;",
@@ -233,7 +273,19 @@ const offlineAlert = element("offline-alert", "p");`);
   source = replaceOne(source, "\" The Orca worker is unavailable (\" + code + \").\"",
     "t(\" The Orca worker is unavailable\") + \" (\" + code + \").\"");
   source = replaceOne(source, "const currentTimer = setInterval(() => { void readCurrentSession(); }, 1500);",
-    "function updateLanguage() {\n  if (!sync()) return;\n  feedback.hidden = true;\n  hideTooltip();\n  render();\n}\nlanguageSelect.addEventListener(\"change\", updateLanguage);\nconst currentTimer = setInterval(() => { updateLanguage(); void readCurrentSession(); }, 1500);");
+    `function updateLanguage() {
+  if (!sync()) return;
+  feedback.hidden = true;
+  hideTooltip();
+  render();
+}
+languageSelect.addEventListener("change", updateLanguage);
+const currentTimer = setInterval(() => {
+  updateLanguage();
+  if (!panelClosed && !document.hidden && !tooltip.hidden && activeTooltip?.row.status === "working" &&
+      activeTooltip.row.turnTiming) showTooltip(activeTooltip);
+  void readCurrentSession();
+}, 1500);`);
   source = 'import { deckRefresh, lastRefresh } from "./refresh";\n' + source;
   source = replaceOne(source, 'let noticeError = "";', `const recovery = element("refresh-recovery", "div");
 const retry = element("retry", "button");

@@ -155,6 +155,7 @@ const avatarPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
         await language.selectOption(locale);
         const only = page.getByRole('checkbox', { name: locale === 'zh' ? '仅看未读' : 'Unread only', exact: true });
         assert.equal(await only.isChecked(), false);
+        assert.equal(await page.getByRole('checkbox', { name: locale === 'zh' ? '需要关注' : 'Needs attention', exact: true }).isChecked(), false);
         assert.equal(await page.getByRole('checkbox', { name: locale === 'zh' ? '隐藏不活跃的工作者' : 'Hide inactive workers', exact: true }).count(), 1);
         assert.equal(await page.locator('#unread-only').count(), 1);
         assert.equal(await page.locator('#settings-options #unread-only').count(), 0);
@@ -230,6 +231,9 @@ const avatarPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
     assert.equal(await page.locator('[data-id="parent"]').getAttribute('data-state'), 'waiting');
     assert.match(await page.locator('[data-id="parent"]').getAttribute('aria-label'), /Needs you · Working/);
     assert.equal(await page.locator('[data-id="owner"]').getAttribute('data-state'), 'done');
+    const attention = page.locator('#needs-attention');
+    await attention.check();
+    assert.equal(await page.locator('#inventory-count').textContent(), '1 / 5 sessions');
     await page.locator('#state').selectOption('waiting');
     assert.equal(await page.locator('[data-id="parent"]').count(), 1);
     assert.equal(await page.locator('[data-id="owner"]').count(), 0);
@@ -238,13 +242,15 @@ const avatarPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
       Object.assign(window.fixture.sessions[0], { botNeedsYou: false, status: 'done' });
       window.callbacks.forEach(fn => fn(window.fixture));
     });
+    assert.equal(await page.locator('#inventory-count').textContent(), '0 / 5 sessions');
+    await attention.uncheck();
     assert.equal(await page.locator('[data-id="parent"]').getAttribute('data-state'), 'done');
     await page.evaluate(() => { window.currentSession = null; });
     await page.locator('[aria-current="true"]').waitFor({ state: 'detached' });
     assert.equal(await page.locator('#inventory-count').textContent(), '5 / 5 sessions');
     assert.deepEqual(await page.locator('#filters input, #filters select').evaluateAll(nodes => nodes.map(node => node.id)),
-      ['language', 'layout', 'sort', 'show-names', 'show-connections', 'show-tooltip', 'state', 'completed',
-        'hide-inactive-bots', 'hide-paused-bots', 'hide-sleeping-workers', 'paired', 'offline-notices', 'search', 'unread-only']);
+      ['language', 'layout', 'sort', 'show-names', 'show-connections', 'show-tooltip', 'state', 'completed', 'custom-minutes',
+        'needs-attention', 'hide-inactive-bots', 'hide-paused-bots', 'hide-sleeping-workers', 'paired', 'offline-notices', 'search', 'unread-only']);
     const settingsBox = await page.locator('#settings-options').boundingBox();
     const searchBox = await page.locator('#search').boundingBox();
     assert.ok(settingsBox.y + settingsBox.height <= searchBox.y);
@@ -307,7 +313,7 @@ const avatarPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
     assert.deepEqual(await counts(), { paths: 2, active: 0, nodes: 0 });
     assert.equal(await page.locator('#links path').first().evaluate(path => /^M [\d.]+ [\d.]+ C /.test(path.getAttribute('d'))), true);
     await page.locator('[data-id="unread"]').hover();
-    assert.equal(await page.locator('#tooltip').textContent(), '[feature/deck] unread\n✅ Done · 📩 Unread\nClick to activate this tab');
+    assert.match(await page.locator('#tooltip').textContent(), /^\[feature\/deck\] unread\n✅ Done · 📩 Unread\nLast activity \d{4}-\d\d-\d\d \d\d:\d\d:\d\d\nClick to activate this tab$/);
     assert.deepEqual(await counts(), { paths: 2, active: 1, nodes: 2 });
     await page.evaluate(() => {
       window.fixture.relations.push({ from: 'parent', to: 'unknown', kind: 'parent' });
@@ -328,11 +334,11 @@ const avatarPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
     assert.ok(await page.locator('#unread-only').evaluate(node => node.matches(':focus-visible')));
     await page.keyboard.press('Tab'); // Real keyboard focus enters parent Bot.
     assert.equal(await page.locator('[data-id="parent"]').evaluate(node => node.matches(':focus-visible')), true);
-    assert.equal(await page.locator('#tooltip').textContent(), '[Fixture Bot] 主聊天\n✅ Done\nClick to activate this tab');
+    assert.match(await page.locator('#tooltip').textContent(), /^\[Fixture Bot\] 主聊天\n✅ Done\nLast activity \d{4}-\d\d-\d\d \d\d:\d\d:\d\d\nClick to activate this tab$/);
     assert.deepEqual(await counts(), { paths: 3, active: 2, nodes: 3 });
     assert.equal(await page.locator('.sibling-node, #links .sibling-link').count(), 0);
     await page.keyboard.press('Tab'); // Owner fallback is visually/semantically distinct.
-    assert.equal(await page.locator('#tooltip').textContent(), '[Fixture Bot] Home\n✅ Done\nClick to activate this tab');
+    assert.match(await page.locator('#tooltip').textContent(), /^\[Fixture Bot\] Home\n✅ Done\nLast activity \d{4}-\d\d-\d\d \d\d:\d\d:\d\d\nClick to activate this tab$/);
     await page.locator('#show-connections').uncheck();
     assert.deepEqual(await counts(), { paths: 0, active: 0, nodes: 0 });
     await page.reload(); await page.locator('[data-id="unread"]').waitFor();
